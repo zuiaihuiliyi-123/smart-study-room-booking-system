@@ -7,8 +7,11 @@ import ReservationTable from '@/components/reservations/ReservationTable.vue'
 import ReviewDialog from '@/components/reservations/ReviewDialog.vue'
 import WaitlistPanel from '@/components/reservations/WaitlistPanel.vue'
 import type { Reservation } from '@/types'
+import { BOOKING_RULES } from '@/utils/bookingRules'
+import { useMobile } from '@/utils/useMobile'
 import { useMyReservations } from '@/utils/useMyReservations'
 
+const mobile = useMobile()
 const router = useRouter()
 const {
   status,
@@ -93,7 +96,6 @@ onMounted(() => {
         <el-option v-for="room in rooms" :key="room.id" :label="room.name" :value="room.id" />
       </el-select>
       <el-button @click="onResetFilters">重置筛选</el-button>
-      <span class="ssr-text-muted filters__hint">按预约日期与自习室筛选，服务端过滤</span>
     </div>
 
     <el-tabs v-model="status" class="status-tabs" @tab-change="onTabChange">
@@ -140,7 +142,12 @@ onMounted(() => {
       <p class="ssr-text-muted pager__note">共 {{ total }} 条</p>
     </div>
 
-    <p class="ssr-text-muted rules-note">
+    <details v-if="mobile" class="phone-rules">
+      <summary>签到与取消规则</summary>
+      <p>开始前 {{ BOOKING_RULES.checkinEarly }} 分钟至开始后 {{ BOOKING_RULES.checkinLate }} 分钟内可签到。</p>
+      <p>距开始至少 {{ BOOKING_RULES.cancelBefore }} 分钟可自行取消。之后请联系管理员取消，取消不计违约。</p>
+    </details>
+    <p v-else class="ssr-text-muted rules-note">
           取消规则：距开始<b>不少于 30 分钟</b>可无损取消；不足 30 分钟时用户不能自行取消，
           且该情形不计违约，只能由管理员强制取消。签到窗口为开始前 15 分钟至开始后 15 分钟。
         </p>
@@ -172,10 +179,6 @@ onMounted(() => {
 
 .filters__room {
   width: 170px;
-}
-
-.filters__hint {
-  font-size: var(--ssr-font-note);
 }
 
 .status-tabs {

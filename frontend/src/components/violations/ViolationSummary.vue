@@ -24,12 +24,12 @@ const appealDays = BOOKING_RULES.appealDays
 
 const consequence = computed(() => {
   if (props.count >= props.threshold) {
-    return `累计违约已达阈值 ${props.threshold} 次：账户被限制，期满（限制 ${days} 天）自动解除。`
+    return `累计违约已达 ${props.threshold} 次。`
   }
   if (props.tone === 'warn') {
-    return `再发生 ${props.remaining} 次违约即达到阈值 ${props.threshold} 次，届时账户将被限制 ${days} 天。`
+    return `再违约 ${props.remaining} 次，将限制预约 ${days} 天。`
   }
-  return `累计达到 ${props.threshold} 次违约将触发限制 ${days} 天，期满自动解除。`
+  return `累计违约 ${props.threshold} 次，将限制预约 ${days} 天。`
 })
 </script>
 
@@ -50,10 +50,7 @@ const consequence = computed(() => {
         striped
       />
       <p class="summary__consequence">{{ consequence }}</p>
-      <p class="ssr-text-muted">
-        次数按<b>有效</b>违约记录统计。对违约记录有异议的，可在记录产生后
-        {{ appealDays }} 天内申诉 1 次；申诉通过后撤销该条违约并重算次数。
-      </p>
+      <p class="ssr-text-muted">仅统计有效违约。每条记录可在 {{ appealDays }} 天内申诉一次，通过后撤销该条记录并重算次数。</p>
     </div>
 
     <el-alert
@@ -80,10 +77,8 @@ const consequence = computed(() => {
           <span v-else>管理员手动限制，没有自动解除时间，须由管理员解除</span>
         </p>
         <p class="summary__label">
-          限制规则：累计有效违约满 {{ props.threshold }} 次，账户被限制 {{ days }} 天，期满自动解除。
-        </p>
-        <p class="summary__label">
-          申诉通过后：撤销该条违约并重算有效违约次数，低于阈值 {{ props.threshold }} 次时解除自动限制（管理员手动限制不受影响）。
+          累计有效违约满 {{ props.threshold }} 次，自动限制 {{ days }} 天。
+          申诉通过后，若有效次数低于 {{ props.threshold }} 次，自动限制解除，手动限制不受影响。
         </p>
       </div>
     </el-alert>
@@ -91,8 +86,7 @@ const consequence = computed(() => {
     <div v-else class="summary__banner summary__banner--ok">
       <el-icon class="summary__ok-icon"><Warning /></el-icon>
       <span>
-        账户状态：<b>{{ props.accountStatus }}</b>，当前不受限；对违约记录有异议的，可在记录产生后
-        {{ appealDays }} 天内申诉 1 次。
+        账户状态：<b>{{ props.accountStatus }}</b>
       </span>
     </div>
   </section>

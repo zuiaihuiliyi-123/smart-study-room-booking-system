@@ -12,6 +12,7 @@ const props = withDefaults(
     /** 角色标签：品牌区副标题，兼作用户角色兜底 */
     roleLabel: string
     collapsed: boolean
+    menuOpen: boolean
     /** ≤1024px 时出现折叠按钮 */
     narrow: boolean
     unreadCount?: number
@@ -113,11 +114,11 @@ function onCommand(command: string) {
         v-if="props.narrow"
         class="app-icon-btn"
         type="button"
-        :aria-label="props.collapsed ? '展开菜单' : '收起菜单'"
-        :aria-expanded="!props.collapsed"
+        :aria-label="props.menuOpen ? '收起菜单' : '展开菜单'"
+        :aria-expanded="props.menuOpen"
         @click="emit('toggle')"
       >
-        <el-icon><component :is="props.collapsed ? Expand : Fold" /></el-icon>
+        <el-icon><component :is="props.menuOpen ? Fold : Expand" /></el-icon>
       </button>
 
       <button

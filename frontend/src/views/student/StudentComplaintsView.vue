@@ -60,7 +60,7 @@ onMounted(() => {
       <section class="ssr-card">
         <header class="ssr-card__head">
           <h3>我的投诉</h3>
-          <span class="ssr-text-muted">共 {{ total }} 条 · 按提交时间倒序</span>
+          <span class="ssr-text-muted">共 {{ total }} 条</span>
         </header>
 
         <ComplaintList

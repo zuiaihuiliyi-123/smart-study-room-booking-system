@@ -7,6 +7,7 @@ import {
   Document,
   DocumentChecked,
   Grid,
+  HomeFilled,
   OfficeBuilding,
   Setting,
   Star,
@@ -58,6 +59,13 @@ export const studentMenus: MenuItem[] = [
   { path: '/student/complaints', title: '我的投诉', icon: ChatDotRound },
   { path: '/student/messages', title: '站内消息', icon: Bell },
   { path: '/student/profile', title: '个人资料', icon: User },
+]
+
+export const studentTabs: MenuItem[] = [
+  { path: '/student/home', title: '首页', icon: HomeFilled },
+  { path: '/student/booking', title: '选座', icon: Grid },
+  { path: '/student/reservations', title: '预约', icon: Tickets },
+  { path: '/student/profile', title: '我的', icon: User },
 ]
 
 /** 管理端菜单：仅自习室管理员（R-02）可见。

@@ -102,18 +102,17 @@ touched.value = false
   <section class="ssr-card form">
     <header class="ssr-card__head">
       <h3>提交投诉</h3>
-      <span class="ssr-text-muted">提交后由管理员受理</span>
     </header>
 
     <el-form label-position="top" @submit.prevent>
-      <el-form-item label="投诉对象类型" required>
+      <el-form-item label="投诉对象" required>
         <el-select v-model="targetType" class="form__control">
           <el-option v-for="type in TARGET_TYPES" :key="type" :label="type" :value="type" />
         </el-select>
-        <p class="ssr-text-muted form__hint">{{ TARGET_HINTS[targetType] }}</p>
+        <p v-if="targetType === '用户'" class="ssr-text-muted form__hint">{{ TARGET_HINTS[targetType] }}</p>
       </el-form-item>
 
-      <el-form-item label="投诉对象标识" required :error="targetError">
+      <el-form-item :label="targetType === '用户' ? '用户编号' : targetType" required :error="targetError">
         <el-select
           v-if="targetType !== '用户'"
           v-model="targetId"
@@ -154,7 +153,7 @@ touched.value = false
 
     <div class="form__foot">
       <p class="ssr-text-muted form__note">
-        投诉由管理员在 3 个工作日内处理，可在「我的投诉」查看处理结果。
+        管理员将在 3 个工作日内处理。
       </p>
       <el-button type="primary" :loading="props.submitting" @click="onSubmit">
         {{ props.submitting ? '提交中' : '提交投诉' }}

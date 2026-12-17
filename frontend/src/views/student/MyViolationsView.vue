@@ -18,7 +18,6 @@ const {
   errorMessage,
   focusId,
   threshold,
-  appealDays,
   count,
   remaining,
   percent,
@@ -62,7 +61,7 @@ onMounted(() => {
       <template #actions>
         <el-button :loading="refreshing" @click="refresh()">刷新</el-button>
         <el-button type="primary" plain @click="$router.push('/student/complaints')">
-          提交问题反馈
+          问题反馈
         </el-button>
       </template>
     </PageHeader>
@@ -84,7 +83,7 @@ onMounted(() => {
       <header class="ssr-card__head">
         <h3>违约记录</h3>
         <span class="ssr-text-muted">
-          共 {{ total }} 条 · 有效违约记入次数；每条记录可在产生后 {{ appealDays }} 天内申诉 1 次
+          共 {{ total }} 条
         </span>
       </header>
 
@@ -118,7 +117,7 @@ onMounted(() => {
       <header class="ssr-card__head">
         <h3>我的申诉</h3>
         <span class="ssr-text-muted">
-          申诉审核结果会同步到站内消息；申诉通过后违约次数与账户状态自动更新
+          审核结果将通过站内消息通知
         </span>
       </header>
 

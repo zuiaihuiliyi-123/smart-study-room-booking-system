@@ -1,5 +1,6 @@
 <script setup lang="ts">
-
+import ReservationActions from '@/components/reservations/ReservationActions.vue'
+import { useMobile } from '@/utils/useMobile'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadingBlock from '@/components/LoadingBlock.vue'
 import StatusTag from '@/components/StatusTag.vue'
@@ -30,6 +31,8 @@ const emit = defineEmits<{
   (e: 'retry'): void
 }>()
 
+const mobile = useMobile()
+
 function stamp(value: string | null): string {
   return value ? formatMonthDayTime(value) : '—'
 }
@@ -51,6 +54,44 @@ function rowClass(data: { row: Reservation }): string {
 
   <EmptyState v-else-if="props.items.length === 0" :description="props.emptyText" />
 
+  <div v-else-if="mobile" class="reserve-list">
+    <article
+      v-for="row in props.items"
+      :key="row.id"
+      class="reserve-card"
+      :class="{ 'is-focused': row.id === props.focusId }"
+    >
+      <header>
+        <strong>{{ seatDisplayName(props.directory, row.seat_id) }} <small class="reserve-id">#{{ row.id }}</small></strong>
+        <StatusTag kind="reservation" :value="row.status" />
+      </header>
+      <p class="reserve-time">
+        {{ row.reserve_date }} · {{ timeRangeText(row.start_time, row.end_time) }}
+      </p>
+      <p v-if="row.check_in_time || row.check_out_time" class="reserve-stamps">
+        <span v-if="row.check_in_time">签到 {{ stamp(row.check_in_time) }}</span>
+        <span v-if="row.check_out_time">签退 {{ stamp(row.check_out_time) }}</span>
+      </p>
+      <p v-if="row.cancel_reason">
+        取消原因：{{ row.cancel_reason }}<span v-if="row.cancel_time"> · {{ stamp(row.cancel_time) }}</span>
+      </p>
+      <template v-if="row.status === '待使用'">
+        <p v-if="!props.gating.canCheckIn(row)">{{ props.gating.checkinTip(row) }}</p>
+        <p v-if="!props.gating.canCancel(row)">{{ props.gating.cancelTip(row) }}</p>
+      </template>
+      <ReservationActions
+        v-if="row.status !== '已取消' && row.status !== '已违约'"
+        :row="row"
+        :gating="props.gating"
+        :acting-id="props.actingId"
+        :reviewed-ids="props.reviewedIds"
+        @checkin="emit('checkin', $event)"
+        @checkout="emit('checkout', $event)"
+        @cancel="emit('cancel', $event)"
+        @review="emit('review', $event)"
+      />
+    </article>
+  </div>
   <div v-else class="table-wrap">
     <el-table
       :data="props.items"
@@ -96,73 +137,16 @@ function rowClass(data: { row: Reservation }): string {
 
       <el-table-column label="操作" min-width="196" fixed="right">
         <template #default="{ row }">
-          <div class="ops">
-            <template v-if="row.status === '待使用'">
-              <el-tooltip
-                :content="props.gating.checkinTip(row)"
-                :disabled="props.gating.canCheckIn(row)"
-                placement="top"
-              >
-                <span>
-                  <el-button
-                    type="primary"
-                    size="small"
-                    :disabled="!props.gating.canCheckIn(row)"
-                    :loading="props.actingId === row.id"
-                    @click="emit('checkin', row)"
-                  >
-                    签到
-                  </el-button>
-                </span>
-              </el-tooltip>
-
-              <el-tooltip
-                :content="props.gating.cancelTip(row)"
-                :disabled="props.gating.canCancel(row)"
-                placement="top"
-              >
-                <span>
-                  <el-button
-                    size="small"
-                    :disabled="!props.gating.canCancel(row)"
-                    :loading="props.actingId === row.id"
-                    @click="emit('cancel', row)"
-                  >
-                    取消
-                  </el-button>
-                </span>
-              </el-tooltip>
-            </template>
-
-            <el-button
-              v-else-if="row.status === '使用中'"
-              type="primary"
-              size="small"
-              :loading="props.actingId === row.id"
-              @click="emit('checkout', row)"
-            >
-              签退
-            </el-button>
-
-            <el-tooltip
-              v-else-if="row.status === '已完成'"
-              content="仅「已完成且尚未评价」的预约可评价，一单一评"
-              :disabled="!props.reviewedIds.has(row.id)"
-              placement="top"
-            >
-              <span>
-                <el-button
-                  size="small"
-                  :disabled="props.reviewedIds.has(row.id)"
-                  @click="emit('review', row)"
-                >
-                  {{ props.reviewedIds.has(row.id) ? '已评价' : '评价' }}
-                </el-button>
-              </span>
-            </el-tooltip>
-
-            <span v-else class="ssr-text-muted">该状态无可用操作</span>
-          </div>
+          <ReservationActions
+            :row="row"
+            :gating="props.gating"
+            :acting-id="props.actingId"
+            :reviewed-ids="props.reviewedIds"
+            @checkin="emit('checkin', $event)"
+            @checkout="emit('checkout', $event)"
+            @cancel="emit('cancel', $event)"
+            @review="emit('review', $event)"
+          />
         </template>
       </el-table-column>
     </el-table>
@@ -180,13 +164,4 @@ function rowClass(data: { row: Reservation }): string {
   border: 1px solid var(--ssr-line);
   border-radius: var(--ssr-radius);
 }
-
-.ops {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-}
 </style>
-
-

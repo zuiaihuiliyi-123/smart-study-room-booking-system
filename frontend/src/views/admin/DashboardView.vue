@@ -19,7 +19,9 @@ import { chartHeight } from '@/utils/chartTheme'
 import { formatTimeSecond, isAfterToday } from '@/utils/format'
 import { REFRESH_INTERVAL_MS, TOP_N, useDashboard } from '@/utils/useDashboard'
 import { useDashboardCharts } from '@/utils/dashboardCharts'
+import { useMobile } from '@/utils/useMobile'
 
+const mobile = useMobile()
 const {
   scopeLabel,
   roomOptions,
@@ -85,7 +87,7 @@ const topViolatorsLabel = computed(
 </script>
 
 <template>
-  <div class="page">
+  <div class="page dashboard-page">
     <PageHeader
       title="数据看板"
       subtitle="关键指标的实时统计，每 10 秒自动更新一次"
@@ -185,10 +187,11 @@ const topViolatorsLabel = computed(
           :height="chartHeight"
           :label="seatUsageLabel"
         />
-        <p class="dash-caption">
-          占用率 = 已被预约覆盖的 30 分钟时段数 ÷（座位数 × 时段数 × 统计天数）；
-          已取消与已违约的预约不计入。纵轴按实际最大值自动缩放，具体数值见柱子的悬停提示。
-        </p>
+        <component :is="mobile ? 'details' : 'div'" class="dash-caption">
+          <summary v-if="mobile">统计说明</summary>
+          <p>占用率 = 已被预约覆盖的 30 分钟时段数 ÷（座位数 × 时段数 × 统计天数）；
+          已取消与已违约的预约不计入。</p>
+        </component>
       </section>
 
       <!-- 图 2 -->
@@ -204,10 +207,11 @@ const topViolatorsLabel = computed(
           :height="chartHeight"
           :label="trendLabel"
         />
-        <p class="dash-caption">
-          每日有效预约数按<strong>当日状态流转</strong>统计（签到进入「使用中」或签退进入「已完成」的预约单，按预约单去重）；
-          每日违约数按当日产生的违约记录统计（含系统判定与管理员登记）。两者均不按创建时间统计。
-        </p>
+        <component :is="mobile ? 'details' : 'div'" class="dash-caption">
+          <summary v-if="mobile">统计说明</summary>
+          <p>每日有效预约数按<strong>当日状态流转</strong>统计（签到进入「使用中」或签退进入「已完成」的预约单，按预约单去重）；
+          每日违约数按当日产生的违约记录统计（含系统判定与管理员登记）。两者均不按创建时间统计。</p>
+        </component>
       </section>
 
       <!-- 图 3 -->
@@ -223,7 +227,10 @@ const topViolatorsLabel = computed(
           :height="chartHeight"
           :label="topViolatorsLabel"
         />
-        <p class="dash-caption">{{ topSourceText }}</p>
+        <component :is="mobile ? 'details' : 'div'" class="dash-caption">
+          <summary v-if="mobile">统计说明</summary>
+          <p>{{ topSourceText }}</p>
+        </component>
       </section>
 
       <el-alert class="dash-alert" type="info" :closable="false" show-icon title="自动刷新">
@@ -258,6 +265,8 @@ const topViolatorsLabel = computed(
 .dash-chart {
   margin-bottom: 12px;
 }
+
+.dash-caption p { margin: 0; }
 
 .dash-caption {
   margin: 4px 0 0;

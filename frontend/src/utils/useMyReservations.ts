@@ -216,10 +216,10 @@ function checkinTip(item: Reservation): string {
   const window = checkinWindow(item.reserve_date, item.start_time)
   const current = clock.value.getTime()
   if (current < window.opensAt.getTime()) {
-    return `签到窗口尚未开启：${window.opensText} 起可签到（开始前 ${BOOKING_RULES.checkinEarly} 分钟）`
+    return `${window.opensText} 起可签到`
   }
   if (current >= window.closesAt.getTime()) {
-    return `已超过签到截止时间 ${window.closesText}（开始后 ${BOOKING_RULES.checkinLate} 分钟），该预约将记为违约`
+    return `签到已于 ${window.closesText} 截止，未签到将记为违约。`
   }
   return `签到窗口 ${window.rangeText}（${window.opensText} 起），点击完成签到`
 }
@@ -240,7 +240,7 @@ function cancelTip(item: Reservation): string {
   if (canCancel(item)) {
     return `距开始仍超过 ${BOOKING_RULES.cancelBefore} 分钟，可无损取消：不产生违约记录，该时段立即对其他同学开放`
   }
-  return `距开始不足 ${BOOKING_RULES.cancelBefore} 分钟，已超过无损取消时限：用户不能自行取消，本情形不计违约；如需释放座位请联系管理员强制取消`
+  return `距开始不足 ${BOOKING_RULES.cancelBefore} 分钟，请联系管理员取消，不计违约。`
 }
 
 const gating: ReservationGating = { canCheckIn, canCancel, checkinTip, cancelTip }

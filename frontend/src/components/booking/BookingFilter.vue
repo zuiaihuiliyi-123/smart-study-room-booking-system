@@ -116,6 +116,7 @@ function pickRoom(id: number) {
         :key="chip.value"
         type="button"
         class="date-chip"
+        :aria-pressed="props.filters.reserveDate === chip.value"
         :class="{ 'date-chip--on': props.filters.reserveDate === chip.value }"
         @click="pickDate(chip.value)"
       >
@@ -145,7 +146,7 @@ function pickRoom(id: number) {
           step="00:05"
           :editable="false"
           :clearable="false"
-          placeholder="开始"
+          aria-label="开始时间" placeholder="开始"
           @change="onStartChange"
         />
         <span class="time-dash">–</span>
@@ -159,13 +160,13 @@ function pickRoom(id: number) {
           step="00:05"
           :editable="false"
           :clearable="false"
-          placeholder="结束"
+          aria-label="结束时间" placeholder="结束"
         />
         <span class="time-note">{{ durationHint }}</span>
       </div>
 
       <label v-if="props.seatTypes.length > 1" class="type-select">
-        <el-select v-model="props.filters.seatType" class="time-control" :clearable="false">
+        <el-select v-model="props.filters.seatType" aria-label="座位类型" placeholder="全部类型" class="time-control" :clearable="false">
           <el-option label="全部类型" value="" />
           <el-option v-for="type in props.seatTypes" :key="type" :label="type" :value="type" />
         </el-select>

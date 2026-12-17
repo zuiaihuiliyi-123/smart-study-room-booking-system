@@ -5,7 +5,9 @@ import LoadingBlock from '@/components/LoadingBlock.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import type { Violation } from '@/types'
 import { formatDateTime } from '@/utils/format'
+import { useMobile } from '@/utils/useMobile'
 
+const mobile = useMobile()
 const props = defineProps<{
   items: Violation[]
   loading: boolean
@@ -47,6 +49,38 @@ function rowClass(data: { row: Violation }): string {
     v-else-if="props.items.length === 0"
     description="没有违约记录，请继续保持按时签到与签退"
   />
+
+  <div v-else-if="mobile" class="violation-list">
+    <article
+      v-for="row in props.items"
+      :key="row.id"
+      :class="{ 'is-focused': row.id === props.focusId }"
+    >
+      <header>
+        <StatusTag kind="violation" :value="row.type" />
+        <time>{{ formatDateTime(row.created_at) }}</time>
+      </header>
+      <p>{{ row.reason }}</p>
+      <router-link
+        class="link"
+        :to="{ path: '/student/reservations', query: { focus: row.reservation_id } }"
+      >
+        {{ props.reservationLabel(row.reservation_id) }}
+      </router-link>
+      <footer>登记人 · {{ props.operatorLabel(row) }}</footer>
+      <div v-if="row.revoked_at" class="revoked-note">
+        已撤销（{{ formatDateTime(row.revoked_at) }}） · {{ row.revoke_reason || '申诉通过' }}
+      </div>
+      <div class="status-cell">
+        <StatusTag kind="violationState" :value="row.revoked_at ? '已撤销' : '有效'" />
+        <StatusTag v-if="row.appeal_status" kind="appeal" :value="row.appeal_status" />
+        <el-button v-if="props.canAppeal(row)" plain type="primary" @click="emit('appeal', row)">
+          申请申诉
+        </el-button>
+      </div>
+      <p v-if="!row.revoked_at && !row.appeal_status" class="revoked-note">{{ props.appealHint(row) }}</p>
+    </article>
+  </div>
 
   <div v-else class="table-wrap">
     <el-table
@@ -119,6 +153,46 @@ function rowClass(data: { row: Violation }): string {
 </template>
 
 <style scoped>
+.violation-list article {
+  padding-block: 12px;
+  font-size: 14px;
+}
+.violation-list article + article {
+  border-top: 1px solid var(--ssr-line);
+}
+.violation-list .is-focused {
+  background: var(--ssr-primary-light);
+  padding-inline: 8px;
+  border-radius: var(--ssr-radius-sm);
+}
+.violation-list .status-cell {
+  align-items: center;
+  margin-top: 8px;
+}
+.violation-list .el-button {
+  margin-left: auto;
+}
+.violation-list header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.violation-list p {
+  margin: 8px 0 0;
+}
+.violation-list .link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.violation-list time,
+.violation-list footer {
+  font-size: 13px;
+  color: var(--ssr-muted-ink);
+}
+
 .panel {
   display: flex;
   flex-direction: column;

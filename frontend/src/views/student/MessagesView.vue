@@ -15,7 +15,10 @@ import PageHeader from '@/components/PageHeader.vue'
 import { MESSAGE_TYPES, useMessageStore } from '@/stores/message'
 import type { StationMessage } from '@/types'
 import { relatedRoute } from '@/utils/messageLinks'
+import { useMobile } from '@/utils/useMobile'
 
+const mobile = useMobile()
+const shortLabels = { 预约通知: '预约', 违约通知: '违约', 投诉反馈: '投诉', 系统通知: '系统' }
 const router = useRouter()
 const store = useMessageStore()
 
@@ -86,7 +89,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="page">
+  <div class="page messages-page">
     <PageHeader
       title="站内消息"
       subtitle="查看系统发送给你的站内消息"
@@ -111,7 +114,7 @@ onMounted(() => {
     <el-radio-group v-model="store.type" class="types">
       <el-radio-button value="all">全部</el-radio-button>
       <el-radio-button v-for="type in MESSAGE_TYPES" :key="type" :value="type">
-        {{ type }}
+        {{ mobile ? shortLabels[type] : type }}
       </el-radio-button>
     </el-radio-group>
 
@@ -135,10 +138,7 @@ onMounted(() => {
       />
     </div>
 
-    <p class="ssr-text-muted note">
-      点击消息会标记为已读，并跳转到对应的列表页（列表内会高亮该条记录）。
-      列表与类型筛选均由服务端分页处理。
-    </p>
+
   </div>
 </template>
 
@@ -156,11 +156,4 @@ onMounted(() => {
   padding-top: 12px;
 }
 
-.note {
-  padding: 10px 12px;
-  margin: 14px 0 0;
-  line-height: 1.7;
-  background: var(--ssr-bg);
-  border-radius: var(--ssr-radius-sm);
-}
 </style>

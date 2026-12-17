@@ -9,7 +9,8 @@ test.beforeEach(async ({ page }) => {
 
 async function openLearningFromProfile(page: import('@playwright/test').Page) {
   await login(page, 'student')
-  await page.getByRole('link', { name: '个人中心', exact: true }).click()
+  const mobile = await page.locator('.phone-tabs').isVisible()
+  await page.getByRole('link', { name: mobile ? '我的' : '个人中心', exact: true }).click()
   await page.waitForURL('**/student/profile')
   // 窄屏（≤1024px）侧栏默认折叠，先展开菜单再选择「学习数据」
   const expand = page.getByRole('button', { name: '展开菜单' })
@@ -17,7 +18,7 @@ async function openLearningFromProfile(page: import('@playwright/test').Page) {
   const firstResponse = page.waitForResponse(
     (res) => res.url().includes('/me/learning-stats') && res.ok(),
   )
-  await page.getByRole('menuitem', { name: '学习数据', exact: true }).click()
+  await page.getByRole(mobile ? 'link' : 'menuitem', { name: '学习数据', exact: true }).click()
   await page.waitForURL('**/student/learning')
   await firstResponse
   const collapse = page.getByRole('button', { name: '收起菜单' })

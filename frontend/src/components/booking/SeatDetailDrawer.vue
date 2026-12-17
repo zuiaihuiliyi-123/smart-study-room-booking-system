@@ -11,7 +11,9 @@ import {
   slotMinutes,
   timeRangeText,
 } from '@/utils/bookingRules'
+import { useMobile } from '@/utils/useMobile'
 
+const mobile = useMobile()
 const visible = defineModel<boolean>('visible', { required: true })
 
 const props = defineProps<{
@@ -124,9 +126,10 @@ function onClose() {
 <template>
   <el-drawer
     v-model="visible"
-    :modal="false"
+    :modal="mobile"
+    :direction="mobile ? 'btt' : 'rtl'"
     :close-on-click-modal="false"
-    size="min(480px, 94vw)"
+    :size="mobile ? '85%' : 'min(480px, 94vw)'"
     :title="props.seat ? `座位详情 · ${props.seat.seat_no}` : '座位详情'"
     class="seat-drawer"
     @close="emit('close')"
@@ -148,7 +151,7 @@ function onClose() {
           <el-icon class="verdict__icon"><component :is="verdict.icon" /></el-icon>
           <div class="verdict__body">
             <strong class="verdict__title">{{ verdict.title }}</strong>
-            <p class="verdict__note">{{ verdict.note }}</p>
+            <p v-if="!mobile || verdict.tone !== 'ok'" class="verdict__note">{{ verdict.note }}</p>
           </div>
         </div>
       </section>
@@ -251,7 +254,7 @@ function onClose() {
  其它对话框 / 抽屉不受影响。
 -->
 <style>
-.el-modal-drawer:has(> .seat-drawer) {
+.el-modal-drawer:has(> .seat-drawer.rtl) {
   pointer-events: none;
 }
 
