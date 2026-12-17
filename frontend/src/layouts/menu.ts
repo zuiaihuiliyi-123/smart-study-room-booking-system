@@ -10,6 +10,7 @@ import {
   Setting,
   Star,
   Tickets,
+  TrendCharts,
   User,
   UserFilled,
   Warning,
@@ -52,6 +53,7 @@ export const studentNavMenus: MenuItem[] = [
  */
 export const studentMenus: MenuItem[] = [
   { path: '/student/reservations', title: '我的预约', icon: Tickets },
+  { path: '/student/learning', title: '学习数据', icon: TrendCharts },
   { path: '/student/violations', title: '我的违约', icon: Warning },
   { path: '/student/complaints', title: '我的投诉', icon: ChatDotRound },
   { path: '/student/messages', title: '站内消息', icon: Bell },

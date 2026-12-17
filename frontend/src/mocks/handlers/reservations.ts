@@ -192,6 +192,7 @@ http.post('/api/v1/reservations', ({ request }) =>
       created_at: now,
       idempotency_key: key,
       updated_at: now,
+      auto_completed: false,
     }
     db.reservations.push(record)
     noteAttempt(user.id, seat.id, record.reserve_date, slot.start, slot.end)

@@ -38,6 +38,7 @@ http.post('/api/v1/reservations/:reservationId/check-out', ({ request, params })
     const record = result.value
     record.status = '已完成'
     record.check_out_time = formatDateTime(serverNow())
+    record.auto_completed = false
     record.updated_at = record.check_out_time
     return json({ message: '签退成功' })
   }),

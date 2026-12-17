@@ -28,6 +28,7 @@ const navActivePath = computed(() => {
  */
 const PERSONAL_CENTER_PATHS = [
   '/student/reservations',
+  '/student/learning',
   '/student/violations',
   '/student/complaints',
   '/student/messages',

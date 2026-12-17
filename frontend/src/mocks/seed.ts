@@ -120,6 +120,8 @@ interface ReservationSeed {
   checkOut?: number
   cancelAt?: Date
   cancelReason?: string
+  /** 系统自动结束（ST-025） */
+  auto?: boolean
 }
 
 export function buildSeed(): MockDb {
@@ -190,8 +192,9 @@ export function buildSeed(): MockDb {
         cancel_reason: seed.cancelReason ?? null,
         created_at: formatDateTime(seed.createdAt),
         idempotency_key: `seed-${reservationSeq}`,
-      updated_at: formatDateTime(seed.createdAt),
-    }
+        updated_at: formatDateTime(seed.createdAt),
+        auto_completed: seed.auto === true,
+      }
     reservations.push(record)
     reservationSeq += 1
     return record
@@ -283,6 +286,22 @@ export function buildSeed(): MockDb {
       })
     }
   }
+
+  // ②-1 自动结束样本（ST-025）：用于演示「记录使用时长」只统计主动签退，
+  // 自动结束计入完成次数与学习天数但不产生主动签退时长。
+  const autoEndDay = addDays(today, -4)
+  pushReservation({
+    user: 1,
+    seatNo: 'B-01',
+    day: autoEndDay,
+    start: 12 * 60,
+    end: 12 * 60 + 45,
+    status: '已完成',
+    createdAt: combine(addDays(autoEndDay, -1), 20 * 60),
+    checkIn: 12 * 60 + 2,
+    checkOut: 12 * 60 + 45,
+    auto: true,
+  })
 
   // ③ 今日/明日预约：覆盖 5 种状态、相邻时段占用、签到窗口与受限账户既有预约
   const demo = demoTarget(now, today)

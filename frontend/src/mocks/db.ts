@@ -28,10 +28,12 @@ export interface UserRecord extends CurrentUser {
   created_at: string
 }
 
-/** 预约记录：比响应体多出幂等键与更新时间（仅内部使用）。 */
+/** 预约记录：比响应体多出幂等键、更新时间与自动结束标记（仅内部使用）。 */
 export interface ReservationRecord extends Reservation {
   idempotency_key: string
   updated_at: string
+  /** ST-025 系统自动结束标记；主动签退为 false（与后端 reservations.auto_completed 对齐） */
+  auto_completed?: boolean
 }
 
 /** 站内消息记录：响应体（MessageRead）不含 user_id，归属关系只存在于 mock 内部。 */

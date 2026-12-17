@@ -41,6 +41,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '我的预约' },
       },
       {
+        path: 'learning',
+        name: 'student-learning',
+        component: () => import('@/views/student/LearningStatsView.vue'),
+        meta: { title: '学习数据' },
+      },
+      {
         path: 'violations',
         name: 'student-violations',
         component: () => import('@/views/student/MyViolationsView.vue'),
