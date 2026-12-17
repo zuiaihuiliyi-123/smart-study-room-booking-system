@@ -19,6 +19,74 @@ import { RULES, isEffective } from '../rules'
 import { serverNow } from '../time'
 
 const SEAT_STATUS: readonly Seat['status'][] = ['可用', '维修中', '停用']
+const LAYOUT_COLS = 12
+const LAYOUT_ROWS = 10
+
+function deriveSeatType(hasPower: boolean, nearWindow: boolean): string {
+  if (nearWindow && hasPower) return '靠窗带电源'
+  if (nearWindow) return '靠窗'
+  if (hasPower) return '带电源'
+  return '普通'
+}
+
+/** 校验坐标合法性；返回 null 表示无坐标，非法时直接抛 mock 业务错误。 */
+function normalizePos(x: unknown, y: unknown): { x: number | null; y: number | null } {
+  const px = x === undefined || x === null ? null : Number(x)
+  const py = y === undefined || y === null ? null : Number(y)
+  if (px === null && py === null) return { x: null, y: null }
+  if (px === null || py === null) {
+    abort(422, 'SEAT_POSITION_INVALID', '布局坐标必须同时提供列与行')
+  }
+  if (
+    !Number.isInteger(px) ||
+    !Number.isInteger(py) ||
+    px < 0 ||
+    px >= LAYOUT_COLS ||
+    py < 0 ||
+    py >= LAYOUT_ROWS
+  ) {
+    abort(422, 'SEAT_POSITION_INVALID', '座位坐标超出画布范围')
+  }
+  return { x: px, y: py }
+}
+
+function normalizeFreeLayout(
+  x: unknown,
+  y: unknown,
+): { x: number | null; y: number | null } {
+  const hasX = x !== undefined && x !== null
+  const hasY = y !== undefined && y !== null
+  if (!hasX && !hasY) return { x: null, y: null }
+  if (!hasX || !hasY) {
+    abort(422, 'SEAT_LAYOUT_POSITION_INVALID', '自由布局坐标必须同时提供 X 与 Y')
+  }
+  const lx = Number(x)
+  const ly = Number(y)
+  if (!Number.isFinite(lx) || !Number.isFinite(ly) || lx < 0 || lx > 1 || ly < 0 || ly > 1) {
+    abort(422, 'SEAT_LAYOUT_POSITION_INVALID', '自由布局坐标必须在 0～1 之间')
+  }
+  return { x: Math.round(lx * 10000) / 10000, y: Math.round(ly * 10000) / 10000 }
+}
+
+function ensurePosFree(
+  db: MockDb,
+  roomId: number,
+  x: number | null,
+  y: number | null,
+  excludeId?: number,
+): void {
+  if (x === null || y === null) return
+  const hit = db.seats.find(
+    (seat) =>
+      seat.room_id === roomId &&
+      seat.pos_x === x &&
+      seat.pos_y === y &&
+      seat.id !== excludeId,
+  )
+  if (hit) {
+    abort(409, 'SEAT_POSITION_OCCUPIED', `该位置已存在座位「${hit.seat_no}」，请选择空位`)
+  }
+}
 
 const MOMENT = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/
 
@@ -155,15 +223,27 @@ http.post('/api/v1/seats', ({ request }) =>
         return abort(400, 'AREA_NOT_FOUND', '区域不存在或不属于该自习室')
       }
 
+      const pos = normalizePos(payload.pos_x, payload.pos_y)
+      ensurePosFree(db, roomId, pos.x, pos.y)
+      const freeLayout = normalizeFreeLayout(payload.layout_x, payload.layout_y)
+      const hasPower = payload.has_power === true
+      const nearWindow = payload.near_window === true
       const seat: Seat = {
         id: nextId(db.seats),
         room_id: roomId,
         area_id: areaId,
         seat_no: seatNo,
-        seat_type: payload.seat_type ?? '普通',
-        has_power: payload.has_power === true,
-        near_window: payload.near_window === true,
+        seat_type:
+          hasPower || nearWindow
+            ? deriveSeatType(hasPower, nearWindow)
+            : (payload.seat_type ?? '普通'),
+        has_power: hasPower,
+        near_window: nearWindow,
         status: '可用',
+        pos_x: pos.x,
+        pos_y: pos.y,
+        layout_x: freeLayout.x,
+        layout_y: freeLayout.y,
       }
       db.seats.push(seat)
       return json(seat, 201)
@@ -244,4 +324,95 @@ http.post('/api/v1/seats', ({ request }) =>
           return json(body)
         }),
     ),
-  ]
+
+  /** 管理端布局编辑：移动 / 改属性 / 改编号或分区。 */
+  http.patch('/api/v1/seats/:seatId', ({ request, params }) =>
+    safe(async () => {
+      requireAdmin(request)
+      const db = getDb()
+      const seatId = Number(param(params, 'seatId'))
+      const seat = db.seats.find((item) => item.id === seatId)
+      if (!seat) return abort(404, 'SEAT_NOT_FOUND', '座位不存在')
+      const payload = await readBody<Partial<Seat> & { reason?: string }>(request)
+      const has = (key: keyof Seat) => Object.prototype.hasOwnProperty.call(payload, key)
+
+      if (has('seat_no')) {
+        const seatNo = (payload.seat_no ?? '').trim()
+        if (seatNo === '') return abort(422, 'SEAT_NO_REQUIRED', '座位编号不能为空')
+        if (
+          seatNo !== seat.seat_no &&
+          db.seats.some((item) => item.room_id === seat.room_id && item.seat_no === seatNo && item.id !== seat.id)
+        ) {
+          return abort(409, 'SEAT_NO_DUPLICATED', '该自习室内座位编号已存在')
+        }
+        seat.seat_no = seatNo
+      }
+
+      if (has('area_id')) {
+        const areaId = typeof payload.area_id === 'number' ? payload.area_id : null
+        if (
+          areaId !== null &&
+          !db.areas.some((item) => item.id === areaId && item.room_id === seat.room_id)
+        ) {
+          return abort(404, 'AREA_NOT_IN_ROOM', '区域不存在或不属于该自习室')
+        }
+        seat.area_id = areaId
+      }
+
+      if (has('pos_x') || has('pos_y')) {
+        const rawX = has('pos_x') ? payload.pos_x : seat.pos_x
+        const rawY = has('pos_y') ? payload.pos_y : seat.pos_y
+        const pos = normalizePos(rawX, rawY)
+        ensurePosFree(db, seat.room_id, pos.x, pos.y, seat.id)
+        seat.pos_x = pos.x
+        seat.pos_y = pos.y
+      }
+
+      if (has('layout_x') || has('layout_y')) {
+        const rawX = has('layout_x') ? payload.layout_x : seat.layout_x
+        const rawY = has('layout_y') ? payload.layout_y : seat.layout_y
+        const freeLayout = normalizeFreeLayout(rawX, rawY)
+        seat.layout_x = freeLayout.x
+        seat.layout_y = freeLayout.y
+      }
+
+      let attrChanged = false
+      if (has('has_power') && typeof payload.has_power === 'boolean') {
+        seat.has_power = payload.has_power
+        attrChanged = true
+      }
+      if (has('near_window') && typeof payload.near_window === 'boolean') {
+        seat.near_window = payload.near_window
+        attrChanged = true
+      }
+      if (attrChanged) {
+        seat.seat_type = deriveSeatType(seat.has_power, seat.near_window)
+      } else if (has('seat_type') && typeof payload.seat_type === 'string') {
+        seat.seat_type = payload.seat_type
+      }
+      return json(seat)
+    }),
+  ),
+
+  /** 删除座位：存在任意预约引用时拒绝并引导使用「停用」。 */
+  http.delete('/api/v1/seats/:seatId', ({ request, params }) =>
+    safe(() => {
+      requireAdmin(request)
+      const db = getDb()
+      const seatId = Number(param(params, 'seatId'))
+      const index = db.seats.findIndex((item) => item.id === seatId)
+      if (index < 0) return abort(404, 'SEAT_NOT_FOUND', '座位不存在')
+      const count = db.reservations.filter((item) => item.seat_id === seatId).length
+      if (count > 0) {
+        return abort(
+          409,
+          'SEAT_HAS_RESERVATIONS',
+          `该座位存在 ${count} 条预约记录，不能删除；请改为「停用」`,
+          { reservation_count: count },
+        )
+      }
+      db.seats.splice(index, 1)
+      return new Response(null, { status: 204 })
+    }),
+  ),
+]

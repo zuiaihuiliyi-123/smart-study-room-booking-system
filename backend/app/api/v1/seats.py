@@ -16,6 +16,7 @@ from app.schemas.seat import (
     SeatStatusBatchResult,
     SeatStatusBatchUpdate,
     SeatStatusUpdate,
+    SeatUpdate,
 )
 from app.services import seat_service
 
@@ -86,9 +87,9 @@ def list_seat_conflicts(
 def create_seat(
     payload: SeatCreate,
     db: Session = Depends(get_db),
-    _: User = Depends(require_admin),
+    admin: User = Depends(require_admin),
 ) -> Seat:
-    return seat_service.create_seat(db, payload)
+    return seat_service.create_seat(db, payload, admin.id)
 
 
 @router.patch(
@@ -117,3 +118,30 @@ def update_seat_status(
     admin: User = Depends(require_admin),
 ) -> Seat:
     return seat_service.update_seat_status(db, seat_id, payload, admin.id)
+
+
+@router.patch(
+    "/seats/{seat_id}",
+    response_model=SeatRead,
+    summary="修改座位布局 / 属性 / 编号（管理员）",
+)
+def update_seat(
+    seat_id: int,
+    payload: SeatUpdate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> Seat:
+    return seat_service.update_seat(db, seat_id, payload, admin.id)
+
+
+@router.delete(
+    "/seats/{seat_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="删除座位（管理员，仅无预约引用时）",
+)
+def delete_seat(
+    seat_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> None:
+    seat_service.delete_seat(db, seat_id, admin.id)

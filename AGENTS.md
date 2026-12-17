@@ -649,6 +649,12 @@ AI 可以自主优化：
 
 FR-024 违约申诉迁移后 head：`f5a6b7c8d9e0`（合并远程 `c7d8e9f0a1b2` system_configs 与 `e3a7c9d1b5f2` 违约申诉两个分支，单 head；后者包含 `violation_records` 撤销字段与 `violation_appeals` 表）
 
+座位布局编辑迁移后 head：`a1b2c3d4e5f6`（`seats` 新增 `pos_x / pos_y` 12×10 网格坐标与 `uq_seat_room_position` 唯一约束，迁移回填存量座位坐标）
+
+座位自由拖动迁移后 head：`b2c3d4e5f6a7`（`seats` 新增 `layout_x / layout_y` 归一化自由坐标，0～1，可空；为空按分区自动排布）
+
+当前合并 head：`c1d2e3f4a5b6`（合并远程候补/参数/申诉链 `a4b5c6d7e8f9` 与座位布局链 `b2c3d4e5f6a7`，单链）。
+
 执行前必须重新检查当前仓库状态（`alembic heads`），不能盲目使用历史记录。
 
 ## 8.3 Git 与文件保护
@@ -860,7 +866,7 @@ AI 不必机械执行统一的长流程，而应根据任务复杂程度决定�
 - M1～M7 业务接口已实现。
 - 不再使用 HTTP 501 作为业务功能占位。
 - Alembic 迁移已收敛为单链。
-- 当前 head：`a4b5c6d7e8f9`（合并迁移：收敛候补 `b8e4c2d9f1a3`、规则参数 `c7d8e9f0a1b2` 与违约申诉 `e3a7c9d1b5f2` 三条分支；单链）。
+- 当前 head：`c1d2e3f4a5b6`（合并迁移：收敛远程候补 / 规则参数 / 违约申诉链 `a4b5c6d7e8f9` 与座位布局 / 自由拖动链 `b2c3d4e5f6a7`，单链）。
 
 不得默认后端还是空项目，也不得无故重新实现全部业务接口。
 

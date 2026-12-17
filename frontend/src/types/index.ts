@@ -66,6 +66,12 @@ export interface Seat {
   has_power: boolean
   near_window: boolean
   status: '可用' | '维修中' | '停用'
+  /** 管理端布局编辑坐标（0 起，12×10 画布）；历史数据为空时由前端兜底排列 */
+  pos_x: number | null
+  pos_y: number | null
+  /** 自由拖动位置：地图宽高归一化中心坐标（0～1）；为空时按分区自动排布 */
+  layout_x: number | null
+  layout_y: number | null
 }
 
 export interface Reservation {

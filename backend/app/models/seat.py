@@ -4,8 +4,10 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     Index,
+    Integer,
     String,
     UniqueConstraint,
 )
@@ -26,9 +28,28 @@ class Seat(Base):
     __tablename__ = "seats"
     __table_args__ = (
         UniqueConstraint("room_id", "seat_no", name="uq_seat_room_no"),
+        UniqueConstraint(
+            "room_id", "pos_x", "pos_y", name="uq_seat_room_position"
+        ),
         Index("ix_seat_room_status", "room_id", "status"),
         CheckConstraint(
             "status IN ('可用', '维修中', '停用')", name="ck_seat_status"
+        ),
+        CheckConstraint(
+            "pos_x IS NULL OR (pos_x >= 0 AND pos_x < 12)",
+            name="ck_seat_pos_x",
+        ),
+        CheckConstraint(
+            "pos_y IS NULL OR (pos_y >= 0 AND pos_y < 10)",
+            name="ck_seat_pos_y",
+        ),
+        CheckConstraint(
+            "layout_x IS NULL OR (layout_x >= 0 AND layout_x <= 1)",
+            name="ck_seat_layout_x",
+        ),
+        CheckConstraint(
+            "layout_y IS NULL OR (layout_y >= 0 AND layout_y <= 1)",
+            name="ck_seat_layout_y",
         ),
     )
 
@@ -47,5 +68,18 @@ class Seat(Base):
     )
     status: Mapped[str] = mapped_column(
         String(20), default=SeatStatus.AVAILABLE.value, index=True
+    )
+    pos_x: Mapped[int | None] = mapped_column(
+        Integer, nullable=True, comment="布局列（0 起，12 列画布）"
+    )
+    pos_y: Mapped[int | None] = mapped_column(
+        Integer, nullable=True, comment="布局行（0 起，10 行画布）"
+    )
+    # 自由拖动位置：相对地图宽高的归一化中心坐标（0～1）；为空表示按分区自动排布
+    layout_x: Mapped[float | None] = mapped_column(
+        Float, nullable=True, comment="自由布局 X（0～1 归一化）"
+    )
+    layout_y: Mapped[float | None] = mapped_column(
+        Float, nullable=True, comment="自由布局 Y（0～1 归一化）"
     )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=time_utils.now)

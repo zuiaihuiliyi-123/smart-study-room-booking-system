@@ -15,6 +15,10 @@ function makeSeat(id: number, overrides: Partial<Seat> = {}): Seat {
     has_power: false,
     near_window: false,
     status: '可用',
+    pos_x: null,
+    pos_y: null,
+    layout_x: null,
+    layout_y: null,
     ...overrides,
   }
 }
@@ -212,5 +216,27 @@ describe('buildSeatMapLayout 几何边界', () => {
       expect(chair.x + chair.w).toBeLessThanOrEqual(zone!.x + zone!.w + 0.001)
       expect(chair.y + chair.h).toBeLessThanOrEqual(zone!.y + zone!.h + 0.001)
     }
+  })
+
+  it('带自由布局坐标的座位按归一化中心坐标覆盖自动排布位置', () => {
+    const auto = buildSeatMapLayout([makeGroup('1', '中央开放区', [makeSeat(1)])])
+    const moved = buildSeatMapLayout([
+      makeGroup('1', '中央开放区', [makeSeat(1, { layout_x: 0.3, layout_y: 0.2 })]),
+    ])
+    const chair = moved.chairs[0]
+    expect(chair).toBeDefined()
+    expect(chair.x + chair.w / 2).toBeCloseTo(moved.width * 0.3, 0)
+    expect(chair.y + chair.h / 2).toBeCloseTo(moved.height * 0.2, 0)
+    expect(chair.x).not.toBe(auto.chairs[0].x)
+    expect(chair.y).not.toBe(auto.chairs[0].y)
+  })
+
+  it('自由布局坐标被限制在地图边界内', () => {
+    const layout = buildSeatMapLayout([
+      makeGroup('1', '中央开放区', [makeSeat(1, { layout_x: 0, layout_y: 1 })]),
+    ])
+    const chair = layout.chairs[0]
+    expect(chair.x).toBeGreaterThanOrEqual(22)
+    expect(chair.y + chair.h).toBeLessThanOrEqual(layout.height - 21)
   })
 })

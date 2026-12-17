@@ -146,6 +146,7 @@ export function buildSeed(): MockDb {
       capacity: spec.areas.length * 10,
       enabled: true,
     })
+    let seatIndexInRoom = 0
     for (const block of spec.areas) {
       areas.push({ id: areaId, room_id: spec.id, name: block.name })
       for (let index = 1; index <= 10; index += 1) {
@@ -159,8 +160,13 @@ export function buildSeed(): MockDb {
           has_power: block.seatType === '带电源' || (block.seatType === '靠窗' && index % 4 === 0),
           near_window: block.seatType === '靠窗',
           status: SEAT_STATUS[seatNo] ?? '可用',
+          pos_x: seatIndexInRoom % 12,
+          pos_y: Math.floor(seatIndexInRoom / 12),
+          layout_x: null,
+          layout_y: null,
         })
         seatId += 1
+        seatIndexInRoom += 1
       }
       areaId += 1
     }

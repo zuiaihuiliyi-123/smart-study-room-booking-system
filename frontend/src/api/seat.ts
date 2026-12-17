@@ -4,7 +4,40 @@ import type { Reservation, Seat, SeatOccupancy, SeatStatusBatchResult } from '@/
 export const listSeats = (roomId: number) =>
   http.get<Seat[]>(`/rooms/${roomId}/seats`)
 
-export const createSeat = (data: Partial<Seat>) => http.post<Seat>('/seats', data)
+export interface SeatCreatePayload {
+  room_id: number
+  area_id?: number | null
+  seat_no: string
+  seat_type?: string
+  has_power?: boolean
+  near_window?: boolean
+  pos_x?: number | null
+  pos_y?: number | null
+  layout_x?: number | null
+  layout_y?: number | null
+}
+
+export interface SeatUpdatePayload {
+  seat_no?: string
+  area_id?: number | null
+  seat_type?: string
+  has_power?: boolean
+  near_window?: boolean
+  pos_x?: number | null
+  pos_y?: number | null
+  layout_x?: number | null
+  layout_y?: number | null
+  reason?: string
+}
+
+export const createSeat = (data: SeatCreatePayload) => http.post<Seat>('/seats', data)
+
+/** 布局编辑：移动座位 / 改变属性 / 修改编号或分区（管理员） */
+export const updateSeat = (seatId: number, data: SeatUpdatePayload) =>
+  http.patch<Seat>(`/seats/${seatId}`, data)
+
+/** 删除座位（管理员）：仅无预约引用时允许，否则后端返回 409 引导停用 */
+export const deleteSeat = (seatId: number) => http.delete<void>(`/seats/${seatId}`)
 
 export const updateSeatStatus = (seatId: number, status: Seat['status'], reason?: string) =>
   http.patch<Seat>(`/seats/${seatId}/status`, { status, reason })

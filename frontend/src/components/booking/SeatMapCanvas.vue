@@ -6,7 +6,7 @@ import SeatMapList from '@/components/booking/SeatMapList.vue'
 import SeatMapToolbar from '@/components/booking/SeatMapToolbar.vue'
 import { SEAT_STATE_ICON, SEAT_STATE_NOTE } from '@/components/booking/seatState'
 import type { MatrixCell, MatrixGroup } from '@/components/booking/types'
-import type { Area } from '@/types'
+import type { Area, Seat } from '@/types'
 import {
   seatAriaLabel,
   SEAT_STATE_TEXT,
@@ -17,6 +17,7 @@ import {
   type SeatMapChair,
   type SeatMapLayout,
   type SeatMapTable,
+  type SeatMapZone,
 } from '@/utils/seatMapLayout'
 
 /**
@@ -30,9 +31,16 @@ const props = defineProps<{
   selectedSeatId: number | null
   mineIds?: readonly number[]
   areas?: readonly Area[]
+  /** 管理端布局编辑模式：隐藏预约图例工具条，开放双击事件（座位 / 分区空白） */
+  editable?: boolean
 }>()
 
-const emit = defineEmits<{ (e: 'select', cell: MatrixCell): void }>()
+const emit = defineEmits<{
+  (e: 'select', cell: MatrixCell): void
+  (e: 'seat-dblclick', cell: MatrixCell, event: MouseEvent): void
+  (e: 'zone-dblclick', zone: SeatMapZone, event: MouseEvent): void
+  (e: 'seat-drag-end', seat: Seat, x: number, y: number): void
+}>()
 
 const ZOOM_MIN = 0.5
 const ZOOM_MAX = 2.5
@@ -129,7 +137,22 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
 
+/** 管理端拖动中的椅子世界坐标（中心的 x / y，单位与 layout 一致） */
+const dragPreview = reactive<{ seatId: number | null; x: number; y: number }>({
+  seatId: null,
+  x: 0,
+  y: 0,
+})
+
 function chairStyle(chair: SeatMapChair): Record<string, string> {
+  if (props.editable && dragPreview.seatId === chair.key) {
+    return {
+      left: `${dragPreview.x - chair.w / 2}px`,
+      top: `${dragPreview.y - chair.h / 2}px`,
+      width: `${chair.w}px`,
+      height: `${chair.h}px`,
+    }
+  }
   return {
     left: `${chair.x}px`,
     top: `${chair.y}px`,
@@ -154,6 +177,7 @@ function chairClass(chair: SeatMapChair): Record<string, boolean> {
     'map-chair--mine': mine,
     'map-chair--filtered': chair.cell.matched === false,
     'map-chair--table-hover': hoveredTableId.value === chair.tableId,
+    'is-seat-dragging': dragPreview.seatId === chair.key,
     [`map-chair--${chair.cell.state}`]: true,
     [`map-chair--${chair.orientation}`]: true,
   }
@@ -200,15 +224,23 @@ function onChairEnter(event: PointerEvent, chair: SeatMapChair): void {
   const box = target.getBoundingClientRect()
   const frame = shell.getBoundingClientRect()
   const mine = mineSet.value.has(chair.key)
-  const meta = [
-    chair.cell.seat.seat_type,
-    chair.cell.seat.has_power ? '有插座' : '',
+  const attrs = [
     chair.cell.seat.near_window ? '靠窗' : '',
+    chair.cell.seat.has_power ? '插座' : '',
   ].filter(Boolean)
+  const meta = props.editable
+    ? [attrs.length > 0 ? attrs.join(' + ') : '普通座位', `资源状态：${chair.cell.seat.status}`]
+    : [chair.cell.seat.seat_type, chair.cell.seat.has_power ? '有插座' : '', chair.cell.seat.near_window ? '靠窗' : ''].filter(Boolean)
   const y = box.top - frame.top
   hoverCard.value = {
     seatNo: chair.cell.seat.seat_no,
-    stateText: chairFiltered(chair) ? '不符合当前筛选' : mine ? '我的预约' : SEAT_STATE_TEXT[chair.cell.state],
+    stateText: props.editable
+      ? '左键双击编辑'
+      : chairFiltered(chair)
+        ? '不符合当前筛选'
+        : mine
+          ? '我的预约'
+          : SEAT_STATE_TEXT[chair.cell.state],
     mine,
     meta: meta.join(' · '),
     x: box.left - frame.left + box.width / 2,
@@ -458,6 +490,90 @@ function onChairClick(cell: MatrixCell): void {
   emit('select', cell)
 }
 
+/* ------------------------------ 管理端自由拖动座位 ------------------------------ */
+
+interface ActiveSeatDrag {
+  pointerId: number
+  chair: SeatMapChair
+  startX: number
+  startY: number
+  centerX: number
+  centerY: number
+  moved: boolean
+}
+
+let seatDrag: ActiveSeatDrag | null = null
+
+function onChairPointerDown(event: PointerEvent, chair: SeatMapChair): void {
+  if (!props.editable || event.button !== 0) return
+  // 阻止冒泡到画布，避免触发画布平移
+  event.stopPropagation()
+  hoverCard.value = null
+  seatDrag = {
+    pointerId: event.pointerId,
+    chair,
+    startX: event.clientX,
+    startY: event.clientY,
+    centerX: chair.x + chair.w / 2,
+    centerY: chair.y + chair.h / 2,
+    moved: false,
+  }
+  window.addEventListener('pointermove', onSeatDragMove)
+  window.addEventListener('pointerup', onSeatDragEnd)
+  window.addEventListener('pointercancel', onSeatDragEnd)
+}
+
+function onSeatDragMove(event: PointerEvent): void {
+  const drag = seatDrag
+  if (!drag || event.pointerId !== drag.pointerId) return
+  const dx = event.clientX - drag.startX
+  const dy = event.clientY - drag.startY
+  if (!drag.moved && Math.hypot(dx, dy) < 5) return
+  drag.moved = true
+  suppressClick.value = true
+  hoverCard.value = null
+  const z = transform.z || 1
+  const halfW = drag.chair.w / 2
+  const halfH = drag.chair.h / 2
+  dragPreview.seatId = drag.chair.key
+  dragPreview.x = clamp(drag.centerX + dx / z, 22 + halfW, layout.value.width - 22 - halfW)
+  dragPreview.y = clamp(drag.centerY + dy / z, 22 + halfH, layout.value.height - 22 - halfH)
+}
+
+function onSeatDragEnd(event: PointerEvent): void {
+  const drag = seatDrag
+  if (!drag || event.pointerId !== drag.pointerId) return
+  window.removeEventListener('pointermove', onSeatDragMove)
+  window.removeEventListener('pointerup', onSeatDragEnd)
+  window.removeEventListener('pointercancel', onSeatDragEnd)
+  seatDrag = null
+  const moved = drag.moved
+  if (moved) {
+    const x = Math.round((dragPreview.x / layout.value.width) * 10000) / 10000
+    const y = Math.round((dragPreview.y / layout.value.height) * 10000) / 10000
+    dragPreview.seatId = null
+    if (event.type === 'pointerup') {
+      emit('seat-drag-end', drag.chair.cell.seat, x, y)
+    }
+    window.setTimeout(() => {
+      suppressClick.value = false
+    }, 0)
+  } else {
+    dragPreview.seatId = null
+  }
+}
+
+function onChairDblClick(event: MouseEvent, cell: MatrixCell): void {
+  if (!props.editable || suppressClick.value) return
+  event.preventDefault()
+  emit('seat-dblclick', cell, event)
+}
+
+function onZoneDblClick(event: MouseEvent, zone: SeatMapZone): void {
+  if (!props.editable) return
+  emit('zone-dblclick', zone, event)
+}
+
 function onShellKeydown(event: KeyboardEvent): void {
   if (event.target !== shellRef.value) return
   const step = event.shiftKey ? 88 : 34
@@ -576,12 +692,16 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointermove', onPointerMove)
   window.removeEventListener('pointerup', onPointerUp)
   window.removeEventListener('pointercancel', onPointerUp)
+  window.removeEventListener('pointermove', onSeatDragMove)
+  window.removeEventListener('pointerup', onSeatDragEnd)
+  window.removeEventListener('pointercancel', onSeatDragEnd)
 })
 </script>
 
 <template>
-  <section class="seat-map" aria-label="自习室座位地图">
+  <section class="seat-map" :class="{ 'is-editable': props.editable }" aria-label="自习室座位地图">
     <SeatMapToolbar
+      v-if="!props.editable"
       :counts="counts"
       :filtered-count="filteredCount"
       :mine-count="mineCount"
@@ -670,6 +790,7 @@ onBeforeUnmount(() => {
             class="map-zone"
             :class="`map-zone--${zone.kind}`"
             :style="{ left: `${zone.x}px`, top: `${zone.y}px`, width: `${zone.w}px`, height: `${zone.h}px` }"
+            @dblclick="onZoneDblClick($event, zone)"
           >
             <span class="map-zone__label">
               <strong>{{ zone.label }}</strong>
@@ -715,7 +836,9 @@ onBeforeUnmount(() => {
             :title="chairTitle(chair)"
             @pointerenter="onChairEnter($event, chair)"
             @pointerleave="hoverCard = null"
+            @pointerdown="onChairPointerDown($event, chair)"
             @click="onChairClick(chair.cell)"
+            @dblclick.stop="onChairDblClick($event, chair.cell)"
             @keydown="onChairKeydown($event, chair)"
           >
             <span class="map-chair__back" aria-hidden="true" />
@@ -767,8 +890,15 @@ onBeforeUnmount(() => {
       <p class="seat-map__hint">
         <span>拖拽平移</span>
         <span>Ctrl + 滚轮 / 双指缩放</span>
-        <span>点击椅子查看</span>
-        <span v-if="filteredCount > 0">淡色椅子不符合当前筛选</span>
+        <template v-if="props.editable">
+          <span>拖动座位自由摆放</span>
+          <span>左键双击座位编辑</span>
+          <span>左键双击区域空白新增 / 粘贴</span>
+        </template>
+        <template v-else>
+          <span>点击椅子查看</span>
+          <span v-if="filteredCount > 0">淡色椅子不符合当前筛选</span>
+        </template>
       </p>
 
       <!-- 缩略导航：放大到看不全时，用它拖到想去的位置 -->
@@ -830,6 +960,29 @@ onBeforeUnmount(() => {
   border: 1px solid var(--ssr-line);
   border-radius: var(--ssr-radius);
   box-shadow: var(--ssr-shadow-sm);
+}
+
+/* 管理端布局编辑：分区空白可接收双击，桌子不拦截事件（落到分区上），椅子保持可双击 */
+.seat-map.is-editable .map-zone {
+  pointer-events: auto;
+  cursor: cell;
+}
+
+.seat-map.is-editable .map-table {
+  pointer-events: none;
+}
+
+.seat-map.is-editable .map-chair {
+  cursor: grab;
+}
+
+.seat-map.is-editable .map-chair.is-seat-dragging {
+  z-index: 20;
+  cursor: grabbing;
+}
+
+.seat-map.is-editable .map-chair.is-seat-dragging .map-chair__pad {
+  box-shadow: 0 6px 16px -6px var(--ssr-line-strong);
 }
 
 .seat-map__shell {

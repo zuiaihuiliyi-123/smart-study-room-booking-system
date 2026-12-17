@@ -39,6 +39,10 @@ const seat = (overrides: Partial<Seat> = {}): Seat => ({
   has_power: false,
   near_window: false,
   status: '可用',
+  pos_x: null,
+  pos_y: null,
+  layout_x: null,
+  layout_y: null,
   ...overrides,
 })
 

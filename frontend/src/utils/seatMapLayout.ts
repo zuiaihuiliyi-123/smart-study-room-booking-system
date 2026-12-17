@@ -438,6 +438,19 @@ export function buildSeatMapLayout(
     chairs.push(...placed.chairs)
   })
 
+  // 自由拖动位置：有 layout_x / layout_y 的座位按归一化中心坐标覆盖自动排布位置
+  for (const chair of chairs) {
+    const lx = chair.cell.seat.layout_x
+    const ly = chair.cell.seat.layout_y
+    if (lx === null || ly === null || !Number.isFinite(lx) || !Number.isFinite(ly)) {
+      continue
+    }
+    const centerX = Math.min(1, Math.max(0, lx)) * width
+    const centerY = Math.min(1, Math.max(0, ly)) * height
+    chair.x = Math.min(width - 22 - chair.w, Math.max(22, centerX - chair.w / 2))
+    chair.y = Math.min(height - 22 - chair.h, Math.max(22, centerY - chair.h / 2))
+  }
+
   return {
     width,
     height,

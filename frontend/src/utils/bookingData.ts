@@ -189,6 +189,21 @@ export function groupSeatsByArea(seats: readonly Seat[]): SeatGroupData[] {
     }
     group.seats.push(seat)
   }
+  for (const group of groups) {
+    // 有布局坐标时按画布行 / 列排序（管理端移动座位后学生端排布顺序同步变化）；
+    // 双方缺坐标时保持原顺序（兼容历史数据与既有测试）。
+    group.seats.sort((left, right) => {
+      if (
+        left.pos_x === null ||
+        left.pos_y === null ||
+        right.pos_x === null ||
+        right.pos_y === null
+      ) {
+        return 0
+      }
+      return left.pos_y - right.pos_y || left.pos_x - right.pos_x
+    })
+  }
   return groups.map((group) => {
     const prefix = areaPrefix(group.seats)
     const types = [...new Set(group.seats.map((seat) => seat.seat_type))]

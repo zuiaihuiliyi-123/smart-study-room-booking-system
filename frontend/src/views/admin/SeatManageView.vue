@@ -9,9 +9,10 @@
  * 口径提醒（需求原文）：FR-003 要求同时呈现**资源状态**与**该时段占用**，两者在不同列 / 不同
  * 标记上分开呈现，不合并成一个「状态」；「已被预约」不改变任何座位状态（AGENTS.md §4）。
  */
-import { onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import SeatGridPanel from '@/components/admin/SeatGridPanel.vue'
+import SeatLayoutEditor from '@/components/admin/SeatLayoutEditor.vue'
 import SeatListTable from '@/components/admin/SeatListTable.vue'
 import SeatStatusDrawer from '@/components/admin/SeatStatusDrawer.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -19,6 +20,7 @@ import FilterBar from '@/components/FilterBar.vue'
 import LoadingBlock from '@/components/LoadingBlock.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import type { SeatOccupancy } from '@/types'
+import { invalidateAdminDirectory } from '@/utils/adminData'
 import { isBeforeToday } from '@/utils/format'
 import { useSeatManage } from '@/utils/useSeatManage'
 
@@ -91,6 +93,19 @@ function onOpenSeat(row: SeatOccupancy): void {
   openStatusDrawer(row.seat)
 }
 
+/** 座位布局编辑模式（左键双击新增 / 移动 / 改属性 / 删除，修改即时保存） */
+const layoutEditing = ref(false)
+const roomSeats = computed(() => items.value.map((item) => item.seat))
+const currentRoomName = computed(
+  () => rooms.value.find((room) => room.id === roomId.value)?.name ?? '自习室',
+)
+
+async function onLayoutChanged(): Promise<void> {
+  invalidateAdminDirectory()
+  directory.value = null
+  await load(true)
+}
+
 onMounted(() => {
   void load()
 })
@@ -100,7 +115,7 @@ onMounted(() => {
   <div class="page">
     <PageHeader
       title="座位管理"
-      subtitle="按自习室和时段查看座位，批量调整座位状态"
+      subtitle="按自习室和时段查看座位，批量调整座位状态，或进入布局编辑修改座位"
     />
 
     <FilterBar :loading="loading" @search="onSearch" @reset="onReset">
@@ -160,20 +175,36 @@ onMounted(() => {
 
     <div class="admin-toolbar">
       <div class="admin-toolbar__buttons">
-        <el-radio-group v-model="view">
-          <el-radio-button value="grid">网格视图</el-radio-button>
-          <el-radio-button value="list">列表视图</el-radio-button>
-        </el-radio-group>
-        <el-button type="primary" :disabled="selectedIds.length === 0" @click="openStatusDrawer()">
-          调整资源状态（已选 {{ selectedIds.length }}）
+        <template v-if="!layoutEditing">
+          <el-radio-group v-model="view">
+            <el-radio-button value="grid">网格视图</el-radio-button>
+            <el-radio-button value="list">列表视图</el-radio-button>
+          </el-radio-group>
+          <el-button type="primary" :disabled="selectedIds.length === 0" @click="openStatusDrawer()">
+            调整资源状态（已选 {{ selectedIds.length }}）
+          </el-button>
+          <el-button :disabled="selectedIds.length === 0" @click="clearSelection">清空选择</el-button>
+        </template>
+        <el-button
+          :type="layoutEditing ? 'warning' : 'primary'"
+          plain
+          :disabled="roomId === null"
+          @click="layoutEditing = !layoutEditing"
+        >
+          {{ layoutEditing ? '退出布局编辑' : '编辑布局' }}
         </el-button>
-        <el-button :disabled="selectedIds.length === 0" @click="clearSelection">清空选择</el-button>
         <el-button :loading="refreshing" @click="refresh()">刷新</el-button>
       </div>
-      <span class="admin-toolbar__hint">操作范围：{{ scopeLabel }}</span>
+      <span class="admin-toolbar__hint">
+        {{
+          layoutEditing
+            ? '布局编辑中：左键双击区域空白新增 / 粘贴座位，左键双击座位可移动、改变属性、修改编号、复制或删除（修改即时保存）'
+            : `操作范围：${scopeLabel}`
+        }}
+      </span>
     </div>
 
-    <el-alert v-if="timeError !== ''" class="notice" type="warning" :closable="false" show-icon :title="timeError">
+    <el-alert v-if="timeError !== '' && !layoutEditing" class="notice" type="warning" :closable="false" show-icon :title="timeError">
       <p v-if="occupancyNote !== ''">{{ occupancyNote }}</p>
     </el-alert>
 
@@ -186,6 +217,15 @@ onMounted(() => {
         </el-alert>
         <el-button type="primary" plain @click="load">重试</el-button>
       </div>
+
+      <SeatLayoutEditor
+        v-else-if="layoutEditing && roomId !== null"
+        :room-id="roomId"
+        :room-name="currentRoomName"
+        :seats="roomSeats"
+        :areas="areaOptions"
+        @changed="onLayoutChanged"
+      />
 
       <EmptyState
         v-else-if="total === 0"
