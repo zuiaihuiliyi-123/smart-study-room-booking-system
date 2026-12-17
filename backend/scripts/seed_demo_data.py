@@ -42,7 +42,7 @@ from app.models.review import Review
 from app.models.room import Room, RoomClosure
 from app.models.seat import Seat
 from app.models.user import User
-from app.models.violation import ViolationRecord
+from app.models.violation import ViolationAppeal, ViolationRecord
 from app.schemas.blacklist import BlacklistCreate
 from app.schemas.complaint import ComplaintCreate, ComplaintHandle
 from app.schemas.review import ReviewCreate
@@ -263,6 +263,10 @@ def reset_demo_data(db: Session) -> dict[str, int]:
     if ids:
         # 先删引用 reservations 的子表，再删预约单。
         stats["reviews"] = _delete(db, Review, Review.user_id.in_(ids))
+        # FR-024：申诉记录外键引用违约记录，必须先删申诉再删违约
+        stats["violation_appeals"] = _delete(
+            db, ViolationAppeal, ViolationAppeal.user_id.in_(ids)
+        )
         stats["violations"] = _delete(
             db, ViolationRecord, ViolationRecord.user_id.in_(ids)
         )

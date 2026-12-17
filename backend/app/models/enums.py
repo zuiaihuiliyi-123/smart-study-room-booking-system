@@ -43,6 +43,14 @@ class ViolationType(str, Enum):
     MANUAL = "手动违约"
 
 
+class AppealStatus(str, Enum):
+    """违约申诉状态（FR-024）。每条违约记录最多申诉一次。"""
+
+    PENDING = "待审核"
+    APPROVED = "已通过"
+    REJECTED = "已驳回"
+
+
 class ComplaintStatus(str, Enum):
     """投诉状态（SM-04）。"""
 

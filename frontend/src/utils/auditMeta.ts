@@ -19,6 +19,10 @@ export const ACTION_OPTIONS: { value: string; label: string }[] = [
   { value: 'BLACKLIST_RELEASE', label: '解除黑名单' },
   { value: 'BLACKLIST_AUTO_RESTRICT', label: '自动限制' },
   { value: 'MANUAL_VIOLATION', label: '手动违约登记' },
+  { value: 'VIOLATION_APPEAL_SUBMIT', label: '提交违约申诉' },
+  { value: 'VIOLATION_APPEAL_APPROVE', label: '申诉通过' },
+  { value: 'VIOLATION_APPEAL_REJECT', label: '申诉驳回' },
+  { value: 'VIOLATION_REVOKE', label: '撤销违约' },
   { value: 'RESERVATION_FORCE_CANCEL', label: '强制取消预约' },
   { value: 'ROOM_UPDATE', label: '修改自习室' },
   { value: 'ROOM_DELETE', label: '删除自习室' },
@@ -39,6 +43,8 @@ export const TARGET_OPTIONS: { value: string; label: string }[] = [
   { value: 'reservation', label: '预约单' },
   { value: 'COMPLAINT', label: '投诉' },
   { value: 'SYSTEM_CONFIG', label: '系统参数' },
+  { value: 'VIOLATION', label: '违约记录' },
+  { value: 'VIOLATION_APPEAL', label: '违约申诉' },
   { value: 'api', label: '接口' },
 ]
 

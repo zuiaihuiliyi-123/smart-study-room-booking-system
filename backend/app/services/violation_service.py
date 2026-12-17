@@ -10,7 +10,7 @@ from app.core.exceptions import BusinessError
 from app.models.enums import MessageType, ReservationStatus, Role, ViolationType
 from app.models.reservation import Reservation
 from app.models.user import User
-from app.models.violation import ViolationRecord
+from app.models.violation import ViolationAppeal, ViolationRecord
 from app.schemas.common import PageResult
 from app.schemas.violation import ManualViolationCreate, ViolationRead
 from app.services import (
@@ -60,8 +60,25 @@ def _page(
             .limit(page_size)
         ).all()
     )
+    appeal_by_violation: dict[int, ViolationAppeal] = {}
+    if rows:
+        appeals = db.scalars(
+            select(ViolationAppeal).where(
+                ViolationAppeal.violation_id.in_([row.id for row in rows])
+            )
+        ).all()
+        appeal_by_violation = {appeal.violation_id: appeal for appeal in appeals}
+    items: list[ViolationRead] = []
+    for row in rows:
+        item = ViolationRead.model_validate(row)
+        appeal = appeal_by_violation.get(row.id)
+        if appeal is not None:
+            item = item.model_copy(
+                update={"appeal_id": appeal.id, "appeal_status": appeal.status}
+            )
+        items.append(item)
     return PageResult[ViolationRead](
-        items=[ViolationRead.model_validate(row) for row in rows],
+        items=items,
         total=total,
         page=page,
         page_size=page_size,

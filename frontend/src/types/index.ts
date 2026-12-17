@@ -89,6 +89,8 @@ export interface ReservationStatusCounts {
   total: number
 }
 
+export type ViolationAppealStatus = '待审核' | '已通过' | '已驳回'
+
 export interface Violation {
   id: number
   user_id: number
@@ -97,6 +99,30 @@ export interface Violation {
   reason: string
   operator_id: number | null
   created_at: string
+  /** FR-024：撤销信息；revoked_at 为空表示有效违约 */
+  revoked_at: string | null
+  revoked_by: number | null
+  revoke_reason: string | null
+  /** FR-024：该记录的唯一申诉（未申诉时为 null） */
+  appeal_id: number | null
+  appeal_status: ViolationAppealStatus | null
+}
+
+/** FR-024：违约申诉（含违约记录快照，便于列表直接展示）。 */
+export interface ViolationAppeal {
+  id: number
+  violation_id: number
+  user_id: number
+  reason: string
+  status: ViolationAppealStatus
+  handler_id: number | null
+  handle_note: string | null
+  handled_at: string | null
+  created_at: string
+  violation_type: string | null
+  violation_reason: string | null
+  violation_created_at: string | null
+  reservation_id: number | null
 }
 
 export interface Review {

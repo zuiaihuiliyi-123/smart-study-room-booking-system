@@ -20,6 +20,7 @@ const props = defineProps<{
 }>()
 
 const days = BOOKING_RULES.restrictionDays
+const appealDays = BOOKING_RULES.appealDays
 
 const consequence = computed(() => {
   if (props.count >= props.threshold) {
@@ -49,7 +50,10 @@ const consequence = computed(() => {
         striped
       />
       <p class="summary__consequence">{{ consequence }}</p>
-      <p class="ssr-text-muted">违约次数由违约记录累加得出；记录不可撤销，次数不会回退。</p>
+      <p class="ssr-text-muted">
+        次数按<b>有效</b>违约记录统计。对违约记录有异议的，可在记录产生后
+        {{ appealDays }} 天内申诉 1 次；申诉通过后撤销该条违约并重算次数。
+      </p>
     </div>
 
     <el-alert
@@ -76,7 +80,10 @@ const consequence = computed(() => {
           <span v-else>管理员手动限制，没有自动解除时间，须由管理员解除</span>
         </p>
         <p class="summary__label">
-          限制规则：累计违约满 {{ props.threshold }} 次，账户被限制 7 天，期满自动解除。
+          限制规则：累计有效违约满 {{ props.threshold }} 次，账户被限制 {{ days }} 天，期满自动解除。
+        </p>
+        <p class="summary__label">
+          申诉通过后：撤销该条违约并重算有效违约次数，低于阈值 {{ props.threshold }} 次时解除自动限制（管理员手动限制不受影响）。
         </p>
       </div>
     </el-alert>
@@ -84,8 +91,8 @@ const consequence = computed(() => {
     <div v-else class="summary__banner summary__banner--ok">
       <el-icon class="summary__ok-icon"><Warning /></el-icon>
       <span>
-        账户状态：<b>{{ props.accountStatus }}</b
-        >，当前不受限；如对违约记录有疑问，可通过「我的投诉」提交问题反馈。
+        账户状态：<b>{{ props.accountStatus }}</b>，当前不受限；对违约记录有异议的，可在记录产生后
+        {{ appealDays }} 天内申诉 1 次。
       </span>
     </div>
   </section>

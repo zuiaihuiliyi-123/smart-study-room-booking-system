@@ -79,10 +79,12 @@ function scopeOf(db: MockDb, roomId: number | null) {
     ? db.reservations
     : db.reservations.filter((record) => seatIds.has(record.seat_id))
   const reservationIds = new Set(reservations.map((record) => record.id))
+  // FR-024：看板只计有效违约，已撤销（revoked_at 非空）的违约记录不参与统计
+  const validViolations = db.violations.filter((record) => record.revoked_at === null)
   const violations =
     roomId === null
-    ? db.violations
-    : db.violations.filter((record) => reservationIds.has(record.reservation_id))
+    ? validViolations
+    : validViolations.filter((record) => reservationIds.has(record.reservation_id))
   return { seats, seatIds, reservations, violations }
 }
 
@@ -196,7 +198,9 @@ return points
 
 /** 图 3：按用户聚合违约次数（全站口径，与后端 `/dashboard/violation-top` 对齐） */
 function violationTopOf(db: MockDb, range: Range, limit: number): ViolationTopResponse {
+  // FR-024：违约排行只计有效违约，已撤销记录不计入聚合与总数
   const filtered = db.violations.filter((record) => {
+    if (record.revoked_at !== null) return false
     const day = createdAtDay(record.created_at)
     return day >= range.startDate && day <= range.endDate
   })

@@ -14,7 +14,7 @@ from app.models.seat import Seat
 from app.models.system_config import SystemConfig
 from app.models.task_execution import TaskExecution
 from app.models.user import User
-from app.models.violation import ViolationRecord
+from app.models.violation import ViolationAppeal, ViolationRecord
 
 __all__ = [
     "Area",
@@ -33,5 +33,6 @@ __all__ = [
     "SystemConfig",
     "TaskExecution",
     "User",
+    "ViolationAppeal",
     "ViolationRecord",
 ]
