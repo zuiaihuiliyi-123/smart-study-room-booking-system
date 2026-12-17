@@ -1,9 +1,10 @@
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.logging import user_id_ctx
 from app.core.security import decode_access_token
 from app.models.enums import AccountStatus, Role
 from app.models.user import User
@@ -15,6 +16,7 @@ bearer_scheme = HTTPBearer(auto_error=False, description="Bearer JWT")
 
 
 def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
@@ -36,6 +38,10 @@ def get_current_user(
     user = db.get(User, user_id)
     if user is None:
         raise unauthorized
+    # 供访问日志 / 业务日志记录操作人：request.state 在同一请求的 scope 内共享，
+    # ContextVar 供后续日志使用（只记录用户 id，不记录令牌本身）。
+    request.state.user_id = user.id
+    user_id_ctx.set(user.id)
     # 改密后 token_version 递增：此前签发的令牌立即失效（旧会话需重新登录）
     if payload.get("ver", 0) != (user.token_version or 0):
         raise HTTPException(

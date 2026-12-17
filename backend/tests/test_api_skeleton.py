@@ -4,7 +4,6 @@
 因此不依赖本机 MySQL；业务规则测试见 test_m1_resource / test_m5_governance。
 """
 
-import pytest
 
 from app.services import dashboard_service
 

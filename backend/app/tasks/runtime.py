@@ -15,6 +15,33 @@ from app.utils import time_utils
 logger = logging.getLogger(__name__)
 T = TypeVar("T")
 
+#: 调度器启动时写入 task_executions 的心跳记录名（/health/ready 以最近一条执行记录判断心跳）。
+HEARTBEAT_TASK_NAME = "scheduler_heartbeat"
+
+
+def touch_scheduler_heartbeat(message: str = "调度器已启动") -> None:
+    """写入一条调度心跳记录，供 /health/ready 判断调度器是否存活。
+
+    心跳写入失败只记日志，不影响应用或调度主流程（与 _record 同口径）。
+    """
+    try:
+        now = time_utils.now()
+        with SessionLocal() as db:
+            db.add(
+                TaskExecution(
+                    task_name=HEARTBEAT_TASK_NAME,
+                    status="成功",
+                    attempts=1,
+                    started_at=now,
+                    finished_at=now,
+                    duration_ms=0,
+                    message=message[:255],
+                )
+            )
+            db.commit()
+    except Exception:  # pragma: no cover - 心跳失败不能影响业务或调度
+        logger.exception("调度心跳写入失败：%s", message)
+
 
 def _record(
     *,

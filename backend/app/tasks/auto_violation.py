@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from app.core.config import settings
+from app.core import policy
 from app.core.database import SessionLocal
 from app.models.enums import ReservationStatus, Role
 from app.models.reservation import Reservation
@@ -48,7 +48,7 @@ def scan_auto_violations(now=None) -> int:
 
                 deadline = time_utils.start_at(
                     reservation.reserve_date, reservation.start_time
-                ) + timedelta(minutes=settings.checkin_late_minutes)
+                ) + timedelta(minutes=policy.get(db, "checkin_late_minutes"))
                 if now < deadline:
                     continue
 

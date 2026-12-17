@@ -1,6 +1,6 @@
 """集成：M6 看板接口口径、区间校验与缓存键。"""
 
-from datetime import date, time
+from datetime import time
 
 from app.core.cache import clear_dashboard_cache
 from app.models.enums import AccountStatus, ReservationStatus, SeatStatus, ViolationType

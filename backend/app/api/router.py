@@ -7,11 +7,13 @@ from app.api.v1 import (
     blacklist,
     complaints,
     dashboard,
+    learning,
     messages,
     reservations,
     reviews,
     rooms,
     seats,
+    system,
     users,
     violations,
     waitlist,
@@ -32,3 +34,5 @@ api_router.include_router(audit.router)
 api_router.include_router(dashboard.router)
 api_router.include_router(messages.router)
 api_router.include_router(waitlist.router)
+api_router.include_router(learning.router)
+api_router.include_router(system.router)

@@ -5,7 +5,7 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core import policy
 from app.core.exceptions import BusinessError
 from app.models.enums import ReservationStatus, SeatStatus
 from app.models.reservation import Reservation
@@ -287,7 +287,7 @@ def update_status_batch(
             db,
             {seat.id for seat in seats},
             now,
-            now + timedelta(days=settings.advance_booking_days),
+            now + timedelta(days=policy.get(db, "advance_booking_days")),
         )
 
     audit_service.record(

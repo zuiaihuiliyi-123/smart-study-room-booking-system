@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core import policy
 from app.core.exceptions import BusinessError
 from app.models.complaint import Complaint
 from app.models.enums import ComplaintStatus, ComplaintTargetType, MessageType
@@ -277,11 +277,11 @@ def confirm_close(db: Session, user_id: int, complaint_id: int) -> Complaint:
 def close_stale(db: Session, now: datetime | None = None) -> int:
     """ST-063：已处理且超过关闭期限的投诉自动关闭。
 
-    关闭期限为候选值（settings.complaint_close_days，默认 7 天；BR-014 相关，待确认）。
+    关闭期限由 X1 规则参数 ``complaint_close_days`` 控制（默认 7 天；BR-014 相关，待确认）。
     返回本次关闭的投诉数。
     """
     current = now or time_utils.now()
-    deadline = current - timedelta(days=settings.complaint_close_days)
+    deadline = current - timedelta(days=policy.get(db, "complaint_close_days"))
     stmt = select(Complaint).where(
         Complaint.status == ComplaintStatus.RESOLVED.value,
         Complaint.handled_at.is_not(None),

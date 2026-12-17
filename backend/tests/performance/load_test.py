@@ -180,7 +180,7 @@ async def run_scenario(name: str, ctx: dict, config: dict[str, int]) -> dict:
         # 预热：忽略前几次结果，避免连接建立影响首包
         try:
             await client.get("/health")
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001, S110 - 预热请求失败不影响后续压测
             pass
 
         latencies: list[float] = []

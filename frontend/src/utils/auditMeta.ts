@@ -28,6 +28,8 @@ export const ACTION_OPTIONS: { value: string; label: string }[] = [
   { value: 'SEAT_STATUS_BATCH', label: '批量修改座位状态' },
   { value: 'COMPLAINT_HANDLE', label: '处理投诉' },
   { value: 'COMPLAINT_CONFIRM', label: '确认关闭投诉' },
+  { value: 'SYSTEM_CONFIG_UPDATE', label: '修改系统参数' },
+  { value: 'SYSTEM_CONFIG_RESET', label: '恢复系统参数默认值' },
 ]
 
 export const TARGET_OPTIONS: { value: string; label: string }[] = [
@@ -36,6 +38,7 @@ export const TARGET_OPTIONS: { value: string; label: string }[] = [
   { value: 'ROOM', label: '自习室' },
   { value: 'reservation', label: '预约单' },
   { value: 'COMPLAINT', label: '投诉' },
+  { value: 'SYSTEM_CONFIG', label: '系统参数' },
   { value: 'api', label: '接口' },
 ]
 

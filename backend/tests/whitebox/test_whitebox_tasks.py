@@ -31,6 +31,8 @@ from app.tasks import (
     complaint_auto_close,
     login_attempt_cleanup,
     runtime,
+)
+from app.tasks import (
     scheduler as scheduler_module,
 )
 
@@ -259,12 +261,13 @@ def test_scheduler_registers_jobs_and_is_idempotent(monkeypatch) -> None:
         "blacklist_expiry",
         "complaint_auto_close",
         "login_attempt_cleanup",
+        "waitlist_offer_expiry",
     }
     assert fake.jobs["login_attempt_cleanup"]["trigger"] == "cron"
 
     # 已在运行时再次启动不应重复注册
     scheduler_module.start_scheduler()
-    assert len(fake.jobs) == 5
+    assert len(fake.jobs) == 6
 
     scheduler_module.shutdown_scheduler()
     assert fake.shutdown_called is True

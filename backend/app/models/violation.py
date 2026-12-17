@@ -11,8 +11,8 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
-from app.utils import time_utils
 from app.models.enums import ViolationType
+from app.utils import time_utils
 
 
 class ViolationRecord(Base):

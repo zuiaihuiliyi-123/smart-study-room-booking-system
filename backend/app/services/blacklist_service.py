@@ -8,7 +8,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core import policy
 from app.core.exceptions import BusinessError
 from app.models.blacklist import BlacklistEntry
 from app.models.enums import AccountStatus, BlacklistMode, MessageType, Role
@@ -346,6 +346,8 @@ def restrict_if_threshold(
 
     # 以违约记录数回写累计次数，保证计数与记录一致（ST-034 幂等）。
     # 自动限制到期解除后计数清零（裁决 D1），因此只统计最近一次自动解除之后的记录。
+    threshold = policy.get(db, "violation_threshold")
+    restriction_days = policy.get(db, "restriction_days")
     last_reset = _last_auto_release(db, user_id)
     record_stmt = select(func.count()).select_from(ViolationRecord).where(
         ViolationRecord.user_id == user_id
@@ -357,7 +359,7 @@ def restrict_if_threshold(
     count = max(user.violation_count, record_count)
     user.violation_count = count
 
-    if count < settings.violation_threshold:
+    if count < threshold:
         if not commit:
             # 计数回写仍需在调用方事务中可见
             db.flush()
@@ -370,10 +372,10 @@ def restrict_if_threshold(
 
     entry = BlacklistEntry(
         user_id=user.id,
-        reason=f"累计有效违约达到 {settings.violation_threshold} 次（BR-009）",
+        reason=f"累计有效违约达到 {threshold} 次（BR-009）",
         mode=BlacklistMode.AUTO.value,
         start_at=now,
-        expire_at=now + timedelta(days=settings.restriction_days),
+        expire_at=now + timedelta(days=restriction_days),
         operator_id=None,
         active_user_id=user.id,
     )
@@ -413,7 +415,7 @@ def restrict_if_threshold(
         message_type=MessageType.SYSTEM,
         title="账户已被自动限制",
         content=(
-            f"你因累计有效违约达到 {settings.violation_threshold} 次，"
+            f"你因累计有效违约达到 {threshold} 次，"
             f"账户已被自动限制{expire_text}。"
         ),
         related_type="黑名单",

@@ -5,7 +5,6 @@ from datetime import date, datetime, time, timedelta
 import pytest
 from sqlalchemy import func, select
 
-from app.core.config import settings
 from app.core.exceptions import BusinessError
 from app.models.audit_log import AuditLog
 from app.models.enums import ReservationStatus, SeatStatus

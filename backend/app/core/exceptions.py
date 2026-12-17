@@ -1,10 +1,16 @@
+import logging
 from collections.abc import Sequence
 from typing import Any
+from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
+
+from app.core.logging import get_request_id
+
+logger = logging.getLogger(__name__)
 
 
 class BusinessError(Exception):
@@ -66,6 +72,8 @@ _FIELD_LABELS: dict[str, str] = {
     "reserve_date": "预约日期",
     "reserve_date_from": "开始日期",
     "reserve_date_to": "结束日期",
+    "start_date": "开始日期",
+    "end_date": "结束日期",
     "seat_id": "座位",
     "room_id": "自习室",
     "area_id": "分区",
@@ -87,6 +95,8 @@ _TYPE_TEMPLATES: dict[str, str] = {
     "bool_parsing": "{field}必须是布尔值",
     "datetime_parsing": "{field}格式不正确，应为日期时间",
     "date_parsing": "{field}格式不正确，应为日期",
+    "date_from_datetime_parsing": "{field}格式不正确，应为日期",
+    "date_from_datetime_inexact": "{field}格式不正确，应为日期",
     "time_parsing": "{field}格式不正确，应为时间",
     "string_pattern_mismatch": "{field}格式不正确",
     "greater_than_equal": "{field}不能小于 {limit}",
@@ -213,4 +223,30 @@ def register_exception_handlers(app: FastAPI) -> None:
                 "code": "NOT_IMPLEMENTED",
                 "message": str(exc) or "该功能尚未实现",
             },
+        )
+
+    @app.exception_handler(Exception)
+    async def handle_unexpected_exception(request: Request, _exc: Exception) -> JSONResponse:
+        """兜底：未预期异常统一返回 500 JSON + request_id，堆栈只写服务端日志。
+
+        该处理器由 Starlette 的 ServerErrorMiddleware 托管（位于用户中间件之外），
+        因此响应头里的 X-Request-ID 需在这里显式补上。
+        """
+        request_id = (
+            getattr(request.state, "request_id", None) or get_request_id() or uuid4().hex
+        )
+        logger.exception(
+            "未处理异常：request_id=%s method=%s path=%s",
+            request_id,
+            request.method,
+            request.url.path,
+        )
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={
+                "code": "INTERNAL_ERROR",
+                "message": "服务器内部错误，请稍后重试",
+                "request_id": request_id,
+            },
+            headers={"X-Request-ID": request_id},
         )

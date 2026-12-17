@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core import policy
 from app.core.exceptions import BusinessError
 from app.models.enums import MessageType, ReservationStatus, Role, ViolationType
 from app.models.reservation import Reservation
@@ -259,9 +259,10 @@ def apply_auto_violation(
     if reservation.status != ReservationStatus.PENDING.value:
         return existing
 
+    late_minutes = policy.get(db, "checkin_late_minutes")
     deadline = time_utils.start_at(
         reservation.reserve_date, reservation.start_time
-    ) + timedelta(minutes=settings.checkin_late_minutes)
+    ) + timedelta(minutes=late_minutes)
     if now < deadline:
         return None
 
@@ -273,7 +274,7 @@ def apply_auto_violation(
         reservation,
         violation_type=ViolationType.AUTO,
         reason=(
-            f"超过签到截止时间（开始后 {settings.checkin_late_minutes} 分钟）仍未签到，"
+            f"超过签到截止时间（开始后 {late_minutes} 分钟）仍未签到，"
             "系统自动判定违约"
         ),
         operator_id=None,

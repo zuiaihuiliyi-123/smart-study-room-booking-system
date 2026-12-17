@@ -291,3 +291,45 @@ export interface StationMessage {
   is_read: boolean
   created_at: string
 }
+
+/** F05 个人学习数据中心：按预约使用日期（reserve_date）归组的一天统计。 */
+export interface LearningStatsDaily {
+  date: string
+  /** 主动签到至主动签退的记录时长合计（秒）；无可靠样本时为 null（不是 0） */
+  duration_seconds: number | null
+  duration_sample_count: number
+  completed_count: number
+  auto_completed_count: number
+  violated_count: number
+  is_study_day: boolean
+}
+
+export interface LearningStatsSummary {
+  duration_seconds: number | null
+  duration_sample_count: number
+  study_days: number
+  completed_count: number
+  auto_completed_count: number
+  violated_count: number
+  /** 已完成 ÷（已完成 + 已违约），0～1；分母为 0 时为 null */
+  fulfillment_rate: number | null
+}
+
+export interface LearningStatsTopRoom {
+  room_id: number | null
+  room_name: string
+  completed_count: number
+  /** 占区间内全部已完成预约的比例（0～1） */
+  share: number
+}
+
+/** GET /me/learning-stats 响应（仅 R-01 本人数据）。 */
+export interface LearningStats {
+  start_date: string
+  end_date: string
+  as_of: string
+  duration_basis: 'recorded' | 'scheduled'
+  summary: LearningStatsSummary
+  daily: LearningStatsDaily[]
+  top_rooms: LearningStatsTopRoom[]
+}

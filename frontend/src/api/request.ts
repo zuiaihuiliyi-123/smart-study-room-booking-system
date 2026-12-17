@@ -81,6 +81,9 @@ export const http = {
   patch<T>(url: string, data?: unknown, options?: RequestOptions) {
     return request.patch<unknown, T>(url, data, options)
   },
+  put<T>(url: string, data?: unknown, options?: RequestOptions) {
+    return request.put<unknown, T>(url, data, options)
+  },
   delete<T>(url: string, params?: object, options?: RequestOptions) {
     return request.delete<unknown, T>(url, { params, ...options })
   },

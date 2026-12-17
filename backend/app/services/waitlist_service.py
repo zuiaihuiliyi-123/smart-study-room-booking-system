@@ -21,6 +21,7 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core import policy
 from app.core.config import settings
 from app.core.exceptions import BusinessError
 from app.core.transactions import transaction
@@ -251,7 +252,7 @@ def _granted_notification(db: Session, entry: WaitlistEntry) -> dict:
         content=(
             f"{room_name} {entry.reserve_date} {_hhmm(entry.start_time)}-"
             f"{_hhmm(entry.end_time)} 的座位 {seat_text} 已释放，"
-            f"你获得 {settings.waitlist_priority_minutes} 分钟优先预约资格，"
+            f"你获得 {policy.get(db, 'waitlist_offer_minutes')} 分钟优先预约资格，"
             f"请在 {deadline} 前自行选座并提交预约（系统不会自动下单）。"
         ),
         related_type="候补",
@@ -429,7 +430,7 @@ def _grant_next(
         entry.granted_seat_id = seat_id
         entry.granted_at = now
         entry.expires_at = now + timedelta(
-            minutes=settings.waitlist_priority_minutes
+            minutes=policy.get(db, "waitlist_offer_minutes")
         )
         entry.updated_at = now
         db.flush()
@@ -689,7 +690,7 @@ def _validate_join_slot(
     now: datetime,
 ) -> Room:
     valid, detail = availability_service._validate_interval(
-        payload.reserve_date, payload.start_time, payload.end_time, now
+        db, payload.reserve_date, payload.start_time, payload.end_time, now
     )
     if not valid:
         rule = (detail or {}).get("rule", "BR-020")
@@ -801,6 +802,28 @@ def join_waitlist(
         return _to_read(db, existing, now)
 
     _validate_join_slot(db, user, payload, now)
+    max_active = policy.get(db, "waitlist_max_active")
+    active_count = (
+        db.scalar(
+            select(func.count())
+            .select_from(WaitlistEntry)
+            .where(
+                WaitlistEntry.user_id == user.id,
+                WaitlistEntry.status.in_(QUEUE_STATUSES),
+            )
+        )
+        or 0
+    )
+    if active_count >= max_active:
+        raise BusinessError(
+            f"同时活跃的候补数量已达上限（{max_active} 条），请先退出其他候补",
+            code="WAITLIST_MAX_ACTIVE",
+            status_code=409,
+            details={
+                "max_active": max_active,
+                "current_count": int(active_count),
+            },
+        )
     if not _is_full(db, user.id, payload):
         raise BusinessError(
             "当前时段仍有余座，无需候补，请直接预约",
