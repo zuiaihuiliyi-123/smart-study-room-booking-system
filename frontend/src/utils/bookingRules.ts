@@ -34,6 +34,8 @@ export const BOOKING_RULES = {
   violationThreshold: 3,
   /** BR-010 触发限制后的限制天数（期满自动解除） */
   restrictionDays: 7,
+  /** FR-024 违约记录产生后允许申诉的天数（每条记录限 1 次） */
+  appealDays: 7,
 } as const
 
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'] as const

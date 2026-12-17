@@ -1,5 +1,5 @@
 <script setup lang="ts">
-
+/** FR-032 违约记录表 + FR-024 申诉入口 / 撤销与申诉状态展示。 */
 import EmptyState from '@/components/EmptyState.vue'
 import LoadingBlock from '@/components/LoadingBlock.vue'
 import StatusTag from '@/components/StatusTag.vue'
@@ -15,9 +15,18 @@ const props = defineProps<{
   reservationLabel: (reservationId: number) => string
   /** 登记人：系统自动 / 管理员 #id（不展示他人姓名，NFR-006） */
   operatorLabel: (item: Violation) => string
+  /** FR-024：该记录当前是否可申诉 */
+  canAppeal: (item: Violation) => boolean
+  /** FR-024：不可申诉原因 / 可申诉截止时间提示 */
+  appealHint: (item: Violation) => string
+  /** FR-024：行内状态文案（审核中 / 已通过 / 已驳回 / 不可申诉） */
+  appealAction: (item: Violation) => string
 }>()
 
-const emit = defineEmits<{ (e: 'retry'): void }>()
+const emit = defineEmits<{
+  (e: 'retry'): void
+  (e: 'appeal', item: Violation): void
+}>()
 
 function rowClass(data: { row: Violation }): string {
   return props.focusId !== null && data.row.id === props.focusId ? 'ssr-row-focus' : ''
@@ -43,7 +52,7 @@ function rowClass(data: { row: Violation }): string {
     <el-table
       :data="props.items"
       :row-class-name="rowClass"
-      style="min-width: 880px"
+      style="min-width: 1040px"
       border
       size="small"
     >
@@ -59,11 +68,16 @@ function rowClass(data: { row: Violation }): string {
         </template>
       </el-table-column>
 
-      <el-table-column label="原因" min-width="240">
-        <template #default="{ row }">{{ row.reason }}</template>
+      <el-table-column label="原因" min-width="230">
+        <template #default="{ row }">
+          <div>{{ row.reason }}</div>
+          <div v-if="row.revoked_at" class="revoked-note">
+            已撤销（{{ formatDateTime(row.revoked_at) }}）：{{ row.revoke_reason || '申诉通过' }}
+          </div>
+        </template>
       </el-table-column>
 
-      <el-table-column label="关联预约" min-width="240">
+      <el-table-column label="关联预约" min-width="230">
         <template #default="{ row }">
           <router-link class="link" :to="`/student/reservations?focus=${row.reservation_id}`">
             {{ props.reservationLabel(row.reservation_id) }}
@@ -73,6 +87,32 @@ function rowClass(data: { row: Violation }): string {
 
       <el-table-column label="登记人" width="130">
         <template #default="{ row }">{{ props.operatorLabel(row) }}</template>
+      </el-table-column>
+
+      <el-table-column label="状态" width="130">
+        <template #default="{ row }">
+          <div class="status-cell">
+            <StatusTag kind="violationState" :value="row.revoked_at ? '已撤销' : '有效'" />
+            <StatusTag v-if="row.appeal_status" kind="appeal" :value="row.appeal_status" />
+          </div>
+        </template>
+      </el-table-column>
+
+      <el-table-column label="申诉" width="120" fixed="right">
+        <template #default="{ row }">
+          <el-tooltip :content="props.appealHint(row)" placement="top">
+            <el-button
+              v-if="props.canAppeal(row)"
+              link
+              type="primary"
+              size="small"
+              @click="emit('appeal', row)"
+            >
+              申请申诉
+            </el-button>
+            <span v-else class="ssr-text-muted">{{ props.appealAction(row) }}</span>
+          </el-tooltip>
+        </template>
       </el-table-column>
     </el-table>
   </div>
@@ -97,6 +137,17 @@ function rowClass(data: { row: Violation }): string {
 .link {
   color: var(--ssr-primary-ink);
 }
+
+.revoked-note {
+  margin-top: 2px;
+  color: var(--ssr-muted-ink);
+  font-size: var(--ssr-font-note);
+  line-height: 1.5;
+}
+
+.status-cell {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
 </style>
-
-

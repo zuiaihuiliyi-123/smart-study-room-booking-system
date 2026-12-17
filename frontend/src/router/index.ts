@@ -134,6 +134,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '违约管理', roles: ['自习室管理员'] },
       },
       {
+        path: 'appeals',
+        name: 'admin-appeals',
+        component: () => import('@/views/admin/ViolationAppealManageView.vue'),
+        meta: { title: '违约申诉', roles: ['自习室管理员'] },
+      },
+      {
         path: 'complaints',
         name: 'admin-complaints',
         component: () => import('@/views/admin/ComplaintManageView.vue'),

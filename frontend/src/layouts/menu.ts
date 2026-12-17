@@ -5,6 +5,7 @@ import {
   CircleClose,
   DataLine,
   Document,
+  DocumentChecked,
   Grid,
   OfficeBuilding,
   Setting,
@@ -48,8 +49,7 @@ export const studentNavMenus: MenuItem[] = [
 /**
  * 学生端侧栏菜单（个人中心二级导航）。
  * 与顶部导航分工：顶部是模块，侧栏是「我的」相关页面。
- * 本期不含 AI 助手、会员卡、购买记录、信用与申诉（AGENTS.md §5.8 排除项），
- * 违约记录只做查看，不提供申诉入口。
+ * FR-024 违约申诉入口位于「我的违约」页内（每条记录 7 天内可申诉 1 次）。
  */
 export const studentMenus: MenuItem[] = [
   { path: '/student/reservations', title: '我的预约', icon: Tickets },
@@ -69,6 +69,7 @@ export const adminMenus: MenuItem[] = [
   { path: '/admin/seats', title: '座位管理', icon: Grid, group: '资源管理' },
   { path: '/admin/reservations', title: '预约管理', icon: Tickets, group: '业务管理' },
   { path: '/admin/violations', title: '违约管理', icon: Warning, group: '业务管理' },
+  { path: '/admin/appeals', title: '违约申诉', icon: DocumentChecked, group: '业务管理' },
   { path: '/admin/complaints', title: '投诉处理', icon: ChatDotRound, group: '业务管理' },
   { path: '/admin/reviews', title: '评价管理', icon: Star, group: '业务管理' },
   { path: '/admin/users', title: '用户管理', icon: User, group: '用户与风控' },
