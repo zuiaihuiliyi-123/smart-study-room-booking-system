@@ -30,10 +30,20 @@ if not MYSQL_TEST_DATABASE_URL:
     collect_ignore_glob = ["*.py"]
 else:
 
+    # SQLAlchemy 默认连接池上限为 pool_size(5) + max_overflow(10) = 15；
+    # 并发用例中 20 个线程会各自持有连接等待屏障，池子不够会相互阻塞直至超时。
+    POOL_SIZE = 25
+    MAX_OVERFLOW = 5
+
     @pytest.fixture()
     def mysql_engine():
         """真实 MySQL 引擎：每个用例重建全部表。"""
-        engine = create_engine(MYSQL_TEST_DATABASE_URL, pool_pre_ping=True)
+        engine = create_engine(
+            MYSQL_TEST_DATABASE_URL,
+            pool_pre_ping=True,
+            pool_size=POOL_SIZE,
+            max_overflow=MAX_OVERFLOW,
+        )
         Base.metadata.drop_all(engine)
         Base.metadata.create_all(engine)
         try:
