@@ -59,10 +59,7 @@ const emit = defineEmits<{
         </li>
       </ul>
 
-      <p class="ssr-text-muted digest__note">
-        点击消息会标记为已读，并按关联对象跳转到对应列表页（列表内高亮该条记录）；全部消息可在左侧
-        「站内消息」查看。未读数与顶栏铃铛角标共用同一份数据。
-      </p>
+      <router-link class="digest__note" to="/student/messages">查看全部消息 →</router-link>
     </template>
   </section>
 </template>

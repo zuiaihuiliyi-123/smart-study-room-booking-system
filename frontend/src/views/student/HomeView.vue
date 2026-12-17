@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Calendar, Tickets, Warning } from '@element-plus/icons-vue'
+import { Calendar, Tickets, Warning, ChatDotRound } from '@element-plus/icons-vue'
 
 import { checkIn, checkOut } from '@/api/reservation'
 import FirstUseGuide from '@/components/home/FirstUseGuide.vue'
@@ -21,8 +21,10 @@ import {
 import { isEffectiveReservation, parseTimeToMinutes, todayText, todayIso } from '@/utils/bookingRules'
 import type { BookingFailure } from '@/utils/bookingRules'
 import { relatedRoute } from '@/utils/messageLinks'
+import { useMobile } from '@/utils/useMobile'
 import { useClock } from '@/utils/useClock'
 
+const mobile = useMobile()
 const router = useRouter()
 const auth = useAuthStore()
 const clock = useClock()
@@ -79,11 +81,12 @@ const todayReservations = computed(() =>
     .sort((a, b) => (parseTimeToMinutes(a.start_time) ?? 0) - (parseTimeToMinutes(b.start_time) ?? 0)),
 )
 
-const entries = [
+const entries = computed(() => [
   { title: '预约座位', description: '查询可预约座位并提交预约', to: '/student/booking', icon: Calendar },
   { title: '我的预约', description: '查看预约、签到与签退', to: '/student/reservations', icon: Tickets },
   { title: '我的违约', description: '查看违约记录与账户状态', to: '/student/violations', icon: Warning },
-]
+  ...(mobile.value ? [{ title: '我的投诉', description: '', to: '/student/complaints', icon: ChatDotRound }] : []),
+])
 
 async function load() {
   loading.value = true
@@ -160,14 +163,21 @@ onMounted(() => {
       </svg>
       <div class="welcome__text">
         <h2>你好，{{ auth.user?.name ?? '同学' }}</h2>
-        <p>
+        <template v-if="mobile">
+          <p class="welcome-date">{{ greetingDate }}</p>
+          <div class="welcome-status">
+            <span>账户{{ auth.user?.account_status ?? '—' }}</span>
+            <router-link to="/student/violations">违约 {{ auth.user?.violation_count ?? 0 }} 次</router-link>
+          </div>
+        </template>
+        <p v-else>
           今天是 {{ greetingDate }} · 账户状态
           <strong>{{ auth.user?.account_status ?? '—' }}</strong> · 累计违约
             <strong>{{ auth.user?.violation_count ?? 0 }}</strong> 次
             <span class="ssr-text-muted">（违约满 3 次触发 7 天限制）</span>
           </p>
         </div>
-        <el-button type="primary" @click="router.push('/student/booking')">预约座位</el-button>
+        <el-button v-if="!mobile" type="primary" @click="router.push('/student/booking')">预约座位</el-button>
       </section>
 
       <FirstUseGuide
@@ -210,7 +220,7 @@ onMounted(() => {
           >
             <el-icon class="entry__icon"><component :is="entry.icon" /></el-icon>
             <span class="entry__title">{{ entry.title }}</span>
-            <span class="entry__desc">{{ entry.description }}</span>
+            <span v-if="!mobile" class="entry__desc">{{ entry.description }}</span>
           </button>
         </section>
 

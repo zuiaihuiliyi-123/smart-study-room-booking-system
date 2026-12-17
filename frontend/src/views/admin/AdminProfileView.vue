@@ -15,7 +15,9 @@ import { updateMyProfile } from '@/api/user'
 import { useAuthStore } from '@/stores/auth'
 import { toBookingFailure } from '@/utils/bookingData'
 import type { BookingFailure } from '@/utils/bookingRules'
+import { useMobile } from '@/utils/useMobile'
 
+const mobile = useMobile()
 const auth = useAuthStore()
 
 const loading = ref(true)
@@ -115,7 +117,7 @@ onMounted(() => {
           <span class="ssr-text-muted">姓名、工号与角色由学校统一维护</span>
         </header>
 
-        <el-descriptions :column="2" border>
+        <el-descriptions :column="mobile ? 1 : 2" border>
           <el-descriptions-item label="姓名">{{ profile.name }}</el-descriptions-item>
           <el-descriptions-item label="学号 / 工号">{{ profile.student_no }}</el-descriptions-item>
           <el-descriptions-item label="角色">{{ profile.role }}</el-descriptions-item>

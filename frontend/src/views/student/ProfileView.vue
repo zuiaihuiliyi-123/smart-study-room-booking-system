@@ -9,7 +9,9 @@ import { updateMyProfile } from '@/api/user'
 import { useAuthStore } from '@/stores/auth'
 import { toBookingFailure } from '@/utils/bookingData'
 import { BOOKING_RULES, restrictUntilText, type BookingFailure } from '@/utils/bookingRules'
+import { useMobile } from '@/utils/useMobile'
 
+const mobile = useMobile()
 const auth = useAuthStore()
 
 const loading = ref(true)
@@ -100,10 +102,10 @@ onMounted(() => {
       <section class="ssr-card block">
         <header class="ssr-card__head">
           <h3>基本信息</h3>
-          <span class="ssr-text-muted">由学校统一身份认证同步，这里不能修改</span>
+          <span class="ssr-text-muted">{{ mobile ? '只读' : '由学校统一身份认证同步，这里不能修改' }}</span>
         </header>
 
-        <el-descriptions :column="2" border>
+        <el-descriptions :column="mobile ? 1 : 2" border>
           <el-descriptions-item label="姓名">{{ profile.name }}</el-descriptions-item>
           <el-descriptions-item label="学号 / 工号">{{ profile.student_no }}</el-descriptions-item>
           <el-descriptions-item label="角色">{{ profile.role }}</el-descriptions-item>
@@ -114,14 +116,14 @@ onMounted(() => {
             <router-link class="link" to="/student/violations">
               {{ profile.violation_count }} 次
             </router-link>
-            <span class="ssr-text-muted">
+            <span v-if="!mobile" class="ssr-text-muted">
               （满 {{ BOOKING_RULES.violationThreshold }} 次限制 {{ BOOKING_RULES.restrictionDays }} 天）
             </span>
           </el-descriptions-item>
           <el-descriptions-item label="用户编号">#{{ profile.id }}</el-descriptions-item>
         </el-descriptions>
 
-        <p class="ssr-text-muted note">
+        <p v-if="!mobile" class="ssr-text-muted note">
           姓名、学号与角色由统一身份认证同步，本系统不接受修改；管理员与学生端都不提供编辑入口。
           账户状态只会因违约或管理员处理而变更，不能自行修改。
         </p>
@@ -129,8 +131,8 @@ onMounted(() => {
 
       <section class="ssr-card block">
         <header class="ssr-card__head">
-          <h3>联系方式（可自行修改）</h3>
-          <span class="ssr-text-muted">保存后立即生效</span>
+          <h3>联系方式</h3>
+          <span v-if="!mobile || editing" class="ssr-text-muted">保存后立即生效</span>
         </header>
 
         <div v-if="!editing" class="contact">
@@ -155,14 +157,14 @@ onMounted(() => {
         </div>
 
         <p class="ssr-text-muted note">
-          本页展示你自己的联系方式；其他同学看不到你的姓名、学号与联系方式。
+          其他同学无法查看你的姓名、学号和联系方式。
         </p>
       </section>
 
       <section class="ssr-card block">
         <header class="ssr-card__head">
           <h3>账户与安全</h3>
-          <span class="ssr-text-muted">账户状态 · 登录密码</span>
+          <span v-if="!mobile" class="ssr-text-muted">账户状态 · 登录密码</span>
         </header>
 
         <dl class="security">
@@ -176,7 +178,7 @@ onMounted(() => {
               <span v-else-if="accountStatus === '停用'">
                 停用账户无法登录，须由管理员恢复。
               </span>
-              <span v-else>当前不受限，可正常创建预约（每人每日 {{ BOOKING_RULES.dailyLimit }} 条）。</span>
+              <span v-else-if="!mobile">当前不受限，可正常创建预约（每人每日 {{ BOOKING_RULES.dailyLimit }} 条）。</span>
             </dd>
           </div>
           <div v-if="accountStatus === '受限'">

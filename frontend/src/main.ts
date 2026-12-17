@@ -8,6 +8,7 @@ import 'element-plus/dist/index.css'
 // 让 index.scss 第 2 节能用同层选择器 html.dark 覆盖主色与圆角。
 import 'element-plus/theme-chalk/dark/css-vars.css'
 import '@/assets/styles/index.scss'
+import '@/assets/styles/mobile.scss'
 
 import App from './App.vue'
 import router from './router'

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useMobile } from '@/utils/useMobile'
 /**
  * 首页首次使用引导卡（C1）。
  *
@@ -27,38 +28,45 @@ const rules = [
     detail: '有效预约指「待使用」或「使用中」；已完成、已取消、已违约不占用次数。',
   },
 ]
+const mobile = useMobile()
 </script>
 
 <template>
   <section class="guide ssr-card" aria-labelledby="first-use-guide-title">
-    <header class="guide__head">
-      <div>
-        <span class="guide__eyebrow">首次使用</span>
-        <h3 id="first-use-guide-title">预约前先记住这 {{ rules.length }} 条规则</h3>
-      </div>
-      <el-button link type="primary" @click="$emit('dismiss')">关闭</el-button>
-    </header>
-
-    <ul class="guide__rules">
-      <li v-for="(rule, index) in rules" :key="rule.title" class="guide__rule">
-        <span class="guide__index" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
-        <div class="guide__text">
-          <b>{{ rule.title }}</b>
-          <p>{{ rule.detail }}</p>
+    <component :is="mobile ? 'details' : 'div'">
+      <summary v-if="mobile" id="first-use-guide-title">首次使用 · 预约须知</summary>
+      <header v-else class="guide__head">
+        <div>
+          <span class="guide__eyebrow">首次使用</span>
+          <h3 id="first-use-guide-title">预约前先记住这 {{ rules.length }} 条规则</h3>
         </div>
-      </li>
-    </ul>
+        <el-button link type="primary" @click="$emit('dismiss')">关闭</el-button>
+      </header>
 
-    <p class="guide__foot ssr-text-muted">
-      签到窗口为开始前 {{ BOOKING_RULES.checkinEarly }} 分钟至开始后
-      {{ BOOKING_RULES.checkinLate }} 分钟；距开始不足
-      {{ BOOKING_RULES.cancelBefore }} 分钟时不能自行取消，该情形不计违约。
-    </p>
+      <ul class="guide__rules">
+        <li v-for="(rule, index) in rules" :key="rule.title" class="guide__rule">
+          <span class="guide__index" aria-hidden="true">{{
+            String(index + 1).padStart(2, '0')
+          }}</span>
+          <div class="guide__text">
+            <b>{{ rule.title }}</b>
+            <p>{{ rule.detail }}</p>
+          </div>
+        </li>
+      </ul>
 
-    <div class="guide__actions">
-      <el-button type="primary" @click="$emit('booking')">去预约座位</el-button>
-      <span class="ssr-text-muted">关闭后不再自动出现；规则以服务端校验结果为准。</span>
-    </div>
+      <p class="guide__foot ssr-text-muted">
+        签到窗口为开始前 {{ BOOKING_RULES.checkinEarly }} 分钟至开始后
+        {{ BOOKING_RULES.checkinLate }} 分钟；距开始不足
+        {{ BOOKING_RULES.cancelBefore }} 分钟时不能自行取消，该情形不计违约。
+      </p>
+
+      <div class="guide__actions">
+        <el-button type="primary" @click="$emit('booking')">去预约座位</el-button>
+        <el-button v-if="mobile" text @click="$emit('dismiss')">不再显示</el-button>
+        <span v-else class="ssr-text-muted">关闭后不再自动出现</span>
+      </div>
+    </component>
   </section>
 </template>
 

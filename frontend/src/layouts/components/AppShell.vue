@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import AppHeader from '@/layouts/components/AppHeader.vue'
 import AppSider from '@/layouts/components/AppSider.vue'
-import type { MenuItem } from '@/layouts/menu'
+import { studentTabs, type MenuItem } from '@/layouts/menu'
+import { useMobile } from '@/utils/useMobile'
 
 const props = withDefaults(
   defineProps<{
@@ -55,6 +56,29 @@ const emit = defineEmits<{ (e: 'messages'): void }>()
 
 const route = useRoute()
 
+const mobile = useMobile()
+const menuOpen = ref(false)
+const main = ref<HTMLElement>()
+const student = computed(() => props.navItems.length > 0)
+const secondaryLinks = computed(() =>
+  props.menus.filter(
+    (item) => item.path === props.profilePath || !studentTabs.some((tab) => tab.path === item.path),
+  ),
+)
+const currentTab = computed(() =>
+  studentTabs.some((item) => item.path === route.path) ? route.path : props.profilePath,
+)
+watch(mobile, () => {
+  menuOpen.value = false
+})
+watch(
+  () => route.path,
+  () => {
+    menuOpen.value = false
+    if (mobile.value && main.value) main.value.scrollTop = 0
+  },
+)
+
 const collapsed = ref(false)
 const narrow = ref(false)
 
@@ -103,11 +127,12 @@ const crumbs = computed(() =>
 </script>
 
 <template>
-  <div class="app-shell">
+  <div class="app-shell" :class="{ 'student-shell': student }">
     <AppHeader
       :role-label="props.roleLabel"
-      :collapsed="collapsed"
-      :narrow="narrow && props.showSider"
+      :collapsed="mobile ? true : collapsed"
+      :narrow="mobile ? !student && props.menus.length > 0 : narrow && props.showSider"
+      :menu-open="mobile ? menuOpen : !collapsed"
       :unread-count="props.unreadCount"
       :show-messages="props.showMessages"
       :profile-path="props.profilePath"
@@ -115,12 +140,12 @@ const crumbs = computed(() =>
       :nav-active-path="navActive"
       :plain-user="props.plainUser"
       @messages="emit('messages')"
-      @toggle="collapsed = !collapsed"
+      @toggle="mobile ? (menuOpen = !menuOpen) : (collapsed = !collapsed)"
     />
 
     <div class="app-body">
       <AppSider
-        v-if="props.showSider"
+        v-if="props.showSider && !mobile"
         :menus="props.menus"
         :collapsed="collapsed"
         :active-path="activePath"
@@ -129,7 +154,7 @@ const crumbs = computed(() =>
       />
 
       <div class="app-content">
-        <nav v-if="props.showCrumb" class="app-crumb" aria-label="面包屑导航">
+        <nav v-if="props.showCrumb && !mobile" class="app-crumb" aria-label="面包屑导航">
           <ol class="app-crumb__list">
             <li class="app-crumb__root">{{ props.roleLabel }}</li>
             <li v-for="(crumb, index) in crumbs" :key="crumb.path" class="app-crumb__item">
@@ -146,11 +171,55 @@ const crumbs = computed(() =>
           </ol>
         </nav>
 
-        <main class="app-main" :class="{ 'app-main--fill': props.fillWidth }">
+        <main ref="main" class="app-main" :class="{ 'app-main--fill': props.fillWidth }">
+          <nav
+            v-if="mobile && student && currentTab === props.profilePath"
+            class="phone-links"
+            aria-label="个人中心"
+          >
+            <router-link v-for="item in secondaryLinks" :key="item.path" :to="item.path">
+              <el-icon aria-hidden="true"><component :is="item.icon" /></el-icon>
+              {{ item.title }}
+            </router-link>
+          </nav>
           <router-view />
         </main>
       </div>
     </div>
+    <nav v-if="mobile && student" class="phone-tabs" aria-label="主导航">
+      <router-link
+        v-for="tab in studentTabs"
+        :key="tab.path"
+        :to="tab.path"
+        :aria-current="
+          tab.path === currentTab ? (tab.path === route.path ? 'page' : 'location') : undefined
+        "
+      >
+        <el-icon aria-hidden="true"><component :is="tab.icon" /></el-icon>
+        {{ tab.title }}
+      </router-link>
+    </nav>
+    <el-drawer
+      v-if="mobile && !student"
+      v-model="menuOpen"
+      direction="ltr"
+      size="min(82vw, 320px)"
+      title="管理菜单"
+      append-to-body
+    >
+      <nav class="phone-links phone-links--admin" aria-label="管理菜单">
+        <router-link
+          v-for="item in props.menus"
+          :key="item.path"
+          :to="item.path"
+          @click="menuOpen = false"
+        >
+          <el-icon aria-hidden="true"><component :is="item.icon" /></el-icon>
+          {{ item.title }}
+          <el-badge v-if="props.badges[item.path]" :value="props.badges[item.path]" />
+        </router-link>
+      </nav>
+    </el-drawer>
   </div>
 </template>
 

@@ -619,7 +619,7 @@ async function bootstrap() {
   // 否则用户一进页面就只看到「该时段不可预约」而看不到座位矩阵。
   if (userBlock.value === 'C4') {
     await findAlternative()
-    setAutoNotice('默认时段已被占用，已自动改选到下一个可用时段')
+    setAutoNotice('原时段冲突，已顺延至下一时段')
   }
   autoReady = true
   // 首屏就把日期条上另外几天的余量取回来，用户不必逐个点开才知道哪天有位

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-
 import EmptyState from '@/components/EmptyState.vue'
 import LoadingBlock from '@/components/LoadingBlock.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import type { Violation } from '@/types'
 import { formatDateTime } from '@/utils/format'
+import { useMobile } from '@/utils/useMobile'
 
+const mobile = useMobile()
 const props = defineProps<{
   items: Violation[]
   loading: boolean
@@ -38,6 +39,27 @@ function rowClass(data: { row: Violation }): string {
     v-else-if="props.items.length === 0"
     description="没有违约记录，请继续保持按时签到与签退"
   />
+
+  <div v-else-if="mobile" class="violation-list">
+    <article
+      v-for="row in props.items"
+      :key="row.id"
+      :class="{ 'is-focused': row.id === props.focusId }"
+    >
+      <header>
+        <StatusTag kind="violation" :value="row.type" />
+        <time>{{ formatDateTime(row.created_at) }}</time>
+      </header>
+      <p>{{ row.reason }}</p>
+      <router-link
+        class="link"
+        :to="{ path: '/student/reservations', query: { focus: row.reservation_id } }"
+      >
+        {{ props.reservationLabel(row.reservation_id) }}
+      </router-link>
+      <footer>登记人 · {{ props.operatorLabel(row) }}</footer>
+    </article>
+  </div>
 
   <div v-else class="table-wrap">
     <el-table
@@ -79,6 +101,39 @@ function rowClass(data: { row: Violation }): string {
 </template>
 
 <style scoped>
+.violation-list article {
+  padding-block: 12px;
+  font-size: 14px;
+}
+.violation-list article + article {
+  border-top: 1px solid var(--ssr-line);
+}
+.violation-list .is-focused {
+  background: var(--ssr-primary-light);
+  padding-inline: 8px;
+  border-radius: var(--ssr-radius-sm);
+}
+.violation-list header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.violation-list p {
+  margin: 8px 0 0;
+}
+.violation-list .link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.violation-list time,
+.violation-list footer {
+  font-size: 13px;
+  color: var(--ssr-muted-ink);
+}
+
 .panel {
   display: flex;
   flex-direction: column;
@@ -98,5 +153,3 @@ function rowClass(data: { row: Violation }): string {
   color: var(--ssr-primary-ink);
 }
 </style>
-
-

@@ -108,6 +108,7 @@ watch(
         :key="room.id"
         type="button"
         class="room-tab"
+        :aria-pressed="props.roomId === room.id"
         :class="{ 'room-tab--on': props.roomId === room.id }"
         @click="emit('change', room.id)"
       >

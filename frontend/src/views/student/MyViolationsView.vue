@@ -47,7 +47,7 @@ onMounted(() => {
       <template #actions>
         <el-button :loading="refreshing" @click="refresh()">刷新</el-button>
         <el-button type="primary" plain @click="$router.push('/student/complaints')">
-          提交问题反馈
+          问题反馈
         </el-button>
       </template>
     </PageHeader>
@@ -69,7 +69,7 @@ onMounted(() => {
       <header class="ssr-card__head">
         <h3>违约记录</h3>
         <span class="ssr-text-muted">
-          共 {{ total }} 条 · 违约记录不可撤销，也不能通过本页删除
+          共 {{ total }} 条
         </span>
       </header>
 
