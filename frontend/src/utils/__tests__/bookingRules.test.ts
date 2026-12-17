@@ -324,4 +324,30 @@ describe('mapBookingFailure', () => {
     expect(failure.code).toBe('HTTP_500')
     expect(failure.message).toBe('服务异常')
   })
+
+  it('候补优先资格期间对他人的 409 不归为座位占用冲突', () => {
+    const failure = mapBookingFailure(409, {
+      code: 'WAITLIST_PRIORITY_HOLD',
+      message: '该时段有候补用户享有优先预约资格，请稍后再试',
+    })
+    expect(failure.kind).toBe('rule')
+    expect(failure.judgement).toBeNull()
+    expect(failure.code).toBe('WAITLIST_PRIORITY_HOLD')
+    expect(failure.message).toContain('优先预约资格')
+  })
+
+  it('候补未满员与开关关闭保留服务端文案', () => {
+    const notFull = mapBookingFailure(409, {
+      code: 'WAITLIST_NOT_FULL',
+      message: '当前时段仍有余座，无需候补，请直接预约',
+    })
+    expect(notFull.kind).toBe('rule')
+    expect(notFull.message).toContain('仍有余座')
+    const disabled = mapBookingFailure(404, {
+      code: 'WAITLIST_DISABLED',
+      message: '候补功能未开启',
+    })
+    expect(disabled.kind).toBe('rule')
+    expect(disabled.code).toBe('WAITLIST_DISABLED')
+  })
 })

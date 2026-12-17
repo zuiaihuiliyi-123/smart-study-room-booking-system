@@ -11,6 +11,7 @@ type StatusKind =
   | 'blacklistState'
   | 'account'
   | 'room'
+  | 'waitlist'
 type TagVariant = 'ok' | 'warn' | 'err' | 'info' | 'primary' | 'use' | 'fix' | 'off'
 
 const props = withDefaults(
@@ -75,6 +76,14 @@ const STATUS_MAP: Record<StatusKind, Record<string, TagVariant>> = {
   room: {
     启用: 'ok',
     停用: 'off',
+  },
+  // 候补条目状态（v0.2.0 工作线 B · 候补排队 MVP）
+  waitlist: {
+    排队中: 'warn',
+    优先中: 'primary',
+    已兑现: 'ok',
+    已过期: 'off',
+    已取消: 'fix',
   },
 }
 

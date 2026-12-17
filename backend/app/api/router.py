@@ -14,6 +14,7 @@ from app.api.v1 import (
     seats,
     users,
     violations,
+    waitlist,
 )
 
 api_router = APIRouter()
@@ -30,3 +31,4 @@ api_router.include_router(blacklist.router)
 api_router.include_router(audit.router)
 api_router.include_router(dashboard.router)
 api_router.include_router(messages.router)
+api_router.include_router(waitlist.router)

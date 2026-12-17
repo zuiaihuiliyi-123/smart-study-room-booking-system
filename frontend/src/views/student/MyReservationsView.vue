@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import PageHeader from '@/components/PageHeader.vue'
 import ReservationTable from '@/components/reservations/ReservationTable.vue'
 import ReviewDialog from '@/components/reservations/ReviewDialog.vue'
+import WaitlistPanel from '@/components/reservations/WaitlistPanel.vue'
 import type { Reservation } from '@/types'
 import { useMyReservations } from '@/utils/useMyReservations'
 
@@ -143,6 +144,8 @@ onMounted(() => {
           取消规则：距开始<b>不少于 30 分钟</b>可无损取消；不足 30 分钟时用户不能自行取消，
           且该情形不计违约，只能由管理员强制取消。签到窗口为开始前 15 分钟至开始后 15 分钟。
         </p>
+
+        <WaitlistPanel />
 
         <ReviewDialog
           :reservation="reviewTarget"

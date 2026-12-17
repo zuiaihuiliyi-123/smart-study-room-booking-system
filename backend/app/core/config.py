@@ -67,6 +67,11 @@ class Settings(BaseSettings):
     scheduler_retry_delay_seconds: int = 5
     # ST-063：已处理投诉超过该天数未关闭则自动关闭（候选 7 天，BR-014 相关，待确认）
     complaint_close_days: int = 7
+    # ---- 候补排队 MVP（v0.2.0 工作线 B） ----
+    #: 功能开关：默认关闭；关闭时候补接口不可用，预约 / 取消 / 选座保持基线行为。
+    waitlist_enabled: bool = False
+    #: 取消释放时段后，队首获得的优先预约资格时长（分钟）。
+    waitlist_priority_minutes: int = 10
     # ---- 注册策略（A2） ----
     #: 是否开放学生自助注册；关闭后由管理员批量开户（课程演示默认开放）。
     registration_enabled: bool = True

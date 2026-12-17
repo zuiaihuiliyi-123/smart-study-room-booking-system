@@ -7,6 +7,7 @@ from app.tasks.blacklist_expiry import release_expired_restrictions
 from app.tasks.complaint_auto_close import close_stale_complaints
 from app.tasks.login_attempt_cleanup import cleanup_login_attempts
 from app.tasks.runtime import run_scheduled_task
+from app.tasks.waitlist_expiry import expire_waitlist_priorities
 
 scheduler = BackgroundScheduler(timezone=settings.app_timezone)
 
@@ -68,6 +69,16 @@ def start_scheduler() -> None:
         name="登录失败计数清理",
         **common_options,
     )
+    # v0.2.0 工作线 B：仅开启候补开关时注册，每分钟把过期优先资格顺延给下一位
+    if settings.waitlist_enabled:
+        scheduler.add_job(
+            _job("waitlist_expiry", expire_waitlist_priorities),
+            "interval",
+            minutes=1,
+            id="waitlist_expiry",
+            name="候补优先资格过期顺延",
+            **common_options,
+        )
     scheduler.start()
 
 

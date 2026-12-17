@@ -72,6 +72,7 @@ _FIELD_LABELS: dict[str, str] = {
     "idempotency_key": "请求标识",
     "target_type": "对象类型",
     "cancel_affected": "是否取消受影响预约",
+    "waitlist_id": "候补记录",
 }
 
 _TYPE_TEMPLATES: dict[str, str] = {

@@ -89,6 +89,35 @@ export interface ReservationStatusCounts {
   total: number
 }
 
+/** 候补条目状态（v0.2.0 工作线 B · 候补排队 MVP）。 */
+export type WaitlistStatus = '排队中' | '优先中' | '已兑现' | '已过期' | '已取消'
+
+/** 候补条目：与后端 `WaitlistEntryRead` 字段一致。 */
+export interface WaitlistEntry {
+  id: number
+  room_id: number
+  room_name: string | null
+  reserve_date: string
+  start_time: string
+  end_time: string
+  status: WaitlistStatus
+  position: number | null
+  granted_seat_id: number | null
+  granted_seat_no: string | null
+  granted_at: string | null
+  expires_at: string | null
+  remaining_seconds: number | null
+  created_at: string
+}
+
+/** 选座页时段候补状态：与后端 `WaitlistSlotStatus` 一致。 */
+export interface WaitlistSlotStatus {
+  enabled: boolean
+  full: boolean
+  queue_length: number
+  my_entry: WaitlistEntry | null
+}
+
 export interface Violation {
   id: number
   user_id: number

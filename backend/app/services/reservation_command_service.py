@@ -22,7 +22,12 @@ from app.models.reservation_slot import ReservationSlot
 from app.models.seat import Seat
 from app.models.user import User
 from app.schemas.reservation import CancelRequest, ForceCancelRequest, ReservationCreate
-from app.services import audit_service, availability_service, notification_service
+from app.services import (
+    audit_service,
+    availability_service,
+    notification_service,
+    waitlist_service,
+)
 from app.services.reservation_query_service import get_reservation
 from app.services.reservation_state import transition_if_status
 from app.utils import time_utils
@@ -133,6 +138,17 @@ def _create_once(
         now=now,
     )
 
+    # 候补优先资格（v0.2.0 工作线 B）：他人持有有效资格 → 409；持有人放行
+    waitlist_service.check_create_hold_conflict(
+        db,
+        user_id=user.id,
+        seat_id=payload.seat_id,
+        reserve_date=payload.reserve_date,
+        start_time=payload.start_time,
+        end_time=payload.end_time,
+        now=now,
+    )
+
     reservation = Reservation(
         user_id=user.id,
         seat_id=payload.seat_id,
@@ -163,6 +179,17 @@ def _create_once(
             cursor += timedelta(minutes=settings.reservation_granularity_minutes)
         # 让唯一约束在事务内立即暴露，交给下方冲突分类；不要在这里 commit。
         db.flush()
+
+        # 持有人在资格期内成功下单：把优先资格标为「已兑现」（同一事务）
+        waitlist_service.consume_hold_on_booking(
+            db,
+            user_id=user.id,
+            seat_id=payload.seat_id,
+            reserve_date=payload.reserve_date,
+            start_time=payload.start_time,
+            end_time=payload.end_time,
+            now=now,
+        )
     except IntegrityError:
         db.rollback()
         # 并发同幂等键：返回先落库的那一张
@@ -281,6 +308,7 @@ def cancel_my_reservation(
         )
 
     reason = (payload.reason or "").strip() or None
+    waitlist_notifications: list[dict] = []
     try:
         with transaction(db):
             if not transition_if_status(
@@ -292,7 +320,11 @@ def cancel_my_reservation(
                 cancel_reason=reason,
             ):
                 raise _StateChanged
+            waitlist_service.lock_release_scope(db, reservation)
             release_slots(db, reservation.id)
+            waitlist_notifications = waitlist_service.on_reservation_released(
+                db, reservation
+            )
     except _StateChanged:
         latest = get_reservation(db, reservation_id)
         message = (
@@ -316,6 +348,7 @@ def cancel_my_reservation(
         related_type="预约单",
         related_id=reservation.id,
     )
+    waitlist_service.send_notifications(waitlist_notifications)
     return reservation
 
 
@@ -348,6 +381,7 @@ def force_cancel(
 
     now = time_utils.now()
     before = {"status": reservation.status}
+    waitlist_notifications: list[dict] = []
     try:
         with transaction(db):
             if not transition_if_status(
@@ -360,7 +394,11 @@ def force_cancel(
                 cancelled_by_id=admin_id,
             ):
                 raise _StateChanged
+            waitlist_service.lock_release_scope(db, reservation)
             release_slots(db, reservation.id)
+            waitlist_notifications = waitlist_service.on_reservation_released(
+                db, reservation
+            )
 
             audit_service.record(
                 db,
@@ -395,5 +433,6 @@ def force_cancel(
         related_type="预约单",
         related_id=reservation.id,
     )
+    waitlist_service.send_notifications(waitlist_notifications)
     return reservation
 

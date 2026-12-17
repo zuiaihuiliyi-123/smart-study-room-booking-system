@@ -461,6 +461,28 @@ def list_available_seats(
             ),
         )
 
+    # 候补排队（v0.2.0 工作线 B）：先惰性处理到期的优先资格；开关关闭时为空操作。
+    # 局部导入避免 availability_service 与 waitlist_service 的循环依赖。
+    from app.services import waitlist_service
+
+    waitlist_service.expire_and_promote(
+        db,
+        room_id=room_id,
+        reserve_date=reserve_date,
+        start_time=start_time,
+        end_time=end_time,
+    )
+    # 该时段有他人有效优先资格 → 409；持有人本人查询则隐藏他人持有的资格座位
+    hidden_seat_ids = waitlist_service.hidden_seat_ids_for_others(
+        db,
+        user_id=user_id,
+        room_id=room_id,
+        reserve_date=reserve_date,
+        start_time=start_time,
+        end_time=end_time,
+        now=now,
+    )
+
     seats = list(
         db.scalars(
             select(Seat)
@@ -517,5 +539,7 @@ def list_available_seats(
     return [
         seat
         for seat in seats
-        if seat.id not in occupied_seat_ids and seat.area_id not in closed_area_ids
+        if seat.id not in occupied_seat_ids
+        and seat.area_id not in closed_area_ids
+        and seat.id not in hidden_seat_ids
     ]

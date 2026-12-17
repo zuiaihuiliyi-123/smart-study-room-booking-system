@@ -14,6 +14,7 @@ from app.models.seat import Seat
 from app.models.task_execution import TaskExecution
 from app.models.user import User
 from app.models.violation import ViolationRecord
+from app.models.waitlist_entry import WaitlistEntry
 
 __all__ = [
     "Area",
@@ -32,4 +33,5 @@ __all__ = [
     "TaskExecution",
     "User",
     "ViolationRecord",
+    "WaitlistEntry",
 ]
