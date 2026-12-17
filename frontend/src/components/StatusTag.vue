@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-/** 状态域：只覆盖 AGENTS.md §4 定义的口径，不自行扩展 */
+/** 状态域：覆盖项目业务口径（含 FR-024 违约有效性与申诉状态） */
 type StatusKind =
   | 'reservation'
   | 'seat'
   | 'complaint'
   | 'violation'
+  | 'violationState'
+  | 'appeal'
   | 'blacklist'
   | 'blacklistState'
   | 'account'
   | 'room'
+  | 'waitlist'
 type TagVariant = 'ok' | 'warn' | 'err' | 'info' | 'primary' | 'use' | 'fix' | 'off'
 
 const props = withDefaults(
@@ -54,6 +57,17 @@ const STATUS_MAP: Record<StatusKind, Record<string, TagVariant>> = {
     自动违约: 'warn',
     手动违约: 'err',
   },
+  // FR-024：违约记录有效性（有效违约计入次数与看板；已撤销不计入）
+  violationState: {
+    有效: 'err',
+    已撤销: 'ok',
+  },
+  // FR-024：违约申诉状态
+  appeal: {
+    待审核: 'warn',
+    已通过: 'ok',
+    已驳回: 'fix',
+  },
   // 黑名单来源
   blacklist: {
     自动: 'warn',
@@ -75,6 +89,14 @@ const STATUS_MAP: Record<StatusKind, Record<string, TagVariant>> = {
   room: {
     启用: 'ok',
     停用: 'off',
+  },
+  // 候补条目状态（v0.2.0 工作线 B · 候补排队 MVP）
+  waitlist: {
+    排队中: 'warn',
+    优先中: 'primary',
+    已兑现: 'ok',
+    已过期: 'off',
+    已取消: 'fix',
   },
 }
 

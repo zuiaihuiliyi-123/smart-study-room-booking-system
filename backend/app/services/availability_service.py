@@ -3,6 +3,7 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core import policy
 from app.core.config import settings
 from app.core.exceptions import BusinessError
 from app.models.blacklist import BlacklistEntry
@@ -94,6 +95,7 @@ def _details(
 
 
 def _validate_interval(
+    db: Session,
     reserve_date: date,
     start_time: time,
     end_time: time,
@@ -102,8 +104,11 @@ def _validate_interval(
     """C6 的参数类校验；返回 (是否通过, 未通过明细)。
 
     顺序：区间合法性 → 粒度 → 时长 → 提前天数 → 是否已过开始时间。
+    可在线调整的规则参数（时长上限、提前天数）从 X1 参数中心读取当前生效值。
     """
     granularity = settings.reservation_granularity_minutes
+    max_hours = policy.get(db, "max_reservation_hours")
+    advance_days = policy.get(db, "advance_booking_days")
 
     if end_time <= start_time:
         return False, _details(
@@ -121,24 +126,24 @@ def _validate_interval(
         )
 
     length = time_utils.duration(reserve_date, start_time, end_time)
-    if length > timedelta(hours=settings.max_reservation_hours):
+    if length > timedelta(hours=max_hours):
         return False, _details(
             "C6",
             "BR-003",
             {
-                "max_hours": settings.max_reservation_hours,
+                "max_hours": max_hours,
                 "requested_hours": length.total_seconds() / 3600,
             },
         )
 
     today = now.date()
-    latest = today + timedelta(days=settings.advance_booking_days)
+    latest = today + timedelta(days=advance_days)
     if reserve_date < today or reserve_date > latest:
         return False, _details(
             "C6",
             "BR-002",
             {
-                "advance_days": settings.advance_booking_days,
+                "advance_days": advance_days,
                 "allowed_from": today.isoformat(),
                 "allowed_to": latest.isoformat(),
                 "requested_date": reserve_date.isoformat(),
@@ -153,13 +158,18 @@ def _validate_interval(
     return True, None
 
 
-_RULE_MESSAGES = {
-    "BR-020": "结束时间必须晚于开始时间，且一次预约不得跨日（TB-11）",
-    "BR-001": f"预约时间须按 {settings.reservation_granularity_minutes} 分钟粒度对齐，"
-    "系统不做自动取整",
-    "BR-003": f"单次预约时长不得超过 {settings.max_reservation_hours} 小时",
-    "BR-002": f"只能预约今天起未来 {settings.advance_booking_days} 天内的时段",
-}
+def _rule_message(rule: str, db: Session) -> str:
+    """C6 规则校验失败的中文提示（动态读取当前生效的参数值）。"""
+    if rule == "BR-020":
+        return "结束时间必须晚于开始时间，且一次预约不得跨日（TB-11）"
+    if rule == "BR-001":
+        granularity = settings.reservation_granularity_minutes
+        return f"预约时间须按 {granularity} 分钟粒度对齐，系统不做自动取整"
+    if rule == "BR-003":
+        return f"单次预约时长不得超过 {policy.get(db, 'max_reservation_hours')} 小时"
+    if rule == "BR-002":
+        return f"只能预约今天起未来 {policy.get(db, 'advance_booking_days')} 天内的时段"
+    return "预约时段不合法"
 
 
 def check_reservation_rules(
@@ -178,11 +188,11 @@ def check_reservation_rules(
     """
     now = now or time_utils.now()
 
-    valid, detail = _validate_interval(reserve_date, start_time, end_time, now)
+    valid, detail = _validate_interval(db, reserve_date, start_time, end_time, now)
     if not valid:
         rule = (detail or {}).get("rule", "BR-020")
         raise BusinessError(
-            _RULE_MESSAGES.get(rule, "预约时段不合法"),
+            _rule_message(rule, db),
             code=f"C6_{rule}",
             status_code=422,
             details=detail,
@@ -297,16 +307,17 @@ def check_reservation_rules(
         )
         or 0
     )
-    if daily_count >= settings.daily_reservation_limit:
+    daily_limit = policy.get(db, "daily_reservation_limit")
+    if daily_count >= daily_limit:
         raise BusinessError(
-            f"已超出每日预约次数上限（{settings.daily_reservation_limit} 条/日）",
+            f"已超出每日预约次数上限（{daily_limit} 条/日）",
             code="C6_BR-004",
             status_code=422,
             details=_details(
                 "C6",
                 "BR-004",
                 {
-                    "max_per_day": settings.daily_reservation_limit,
+                    "max_per_day": daily_limit,
                     "current_count": daily_count,
                 },
             ),
@@ -419,7 +430,8 @@ def list_available_seats(
 
     now = time_utils.now()
     today = now.date()
-    latest = today + timedelta(days=settings.advance_booking_days)
+    advance_days = policy.get(db, "advance_booking_days")
+    latest = today + timedelta(days=advance_days)
     if reserve_date < today or reserve_date > latest:
         raise BusinessError(
             f"只能查询 {today.isoformat()} 至 {latest.isoformat()} 的座位",
@@ -429,7 +441,7 @@ def list_available_seats(
                 "C6",
                 "BR-002",
                 {
-                    "advance_days": settings.advance_booking_days,
+                    "advance_days": advance_days,
                     "allowed_from": today.isoformat(),
                     "allowed_to": latest.isoformat(),
                     "requested_date": reserve_date.isoformat(),
@@ -460,6 +472,28 @@ def list_available_seats(
                 {"open_time": room.open_time, "close_time": room.close_time},
             ),
         )
+
+    # 候补排队（v0.2.0 工作线 B）：先惰性处理到期的优先资格；开关关闭时为空操作。
+    # 局部导入避免 availability_service 与 waitlist_service 的循环依赖。
+    from app.services import waitlist_service
+
+    waitlist_service.expire_and_promote(
+        db,
+        room_id=room_id,
+        reserve_date=reserve_date,
+        start_time=start_time,
+        end_time=end_time,
+    )
+    # 该时段有他人有效优先资格 → 409；持有人本人查询则隐藏他人持有的资格座位
+    hidden_seat_ids = waitlist_service.hidden_seat_ids_for_others(
+        db,
+        user_id=user_id,
+        room_id=room_id,
+        reserve_date=reserve_date,
+        start_time=start_time,
+        end_time=end_time,
+        now=now,
+    )
 
     seats = list(
         db.scalars(
@@ -517,5 +551,7 @@ def list_available_seats(
     return [
         seat
         for seat in seats
-        if seat.id not in occupied_seat_ids and seat.area_id not in closed_area_ids
+        if seat.id not in occupied_seat_ids
+        and seat.area_id not in closed_area_ids
+        and seat.id not in hidden_seat_ids
     ]

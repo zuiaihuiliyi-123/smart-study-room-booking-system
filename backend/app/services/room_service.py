@@ -6,12 +6,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import BusinessError
-from app.models.enums import MessageType, ReservationStatus, SeatStatus
+from app.models.enums import MessageType, ReservationStatus
 from app.models.reservation import Reservation
 from app.models.reservation_slot import ReservationSlot
 from app.models.room import Area, Room, RoomClosure
 from app.models.seat import Seat
-from app.models.user import User
 from app.schemas.room import (
     AreaCreate,
     RoomCloseRequest,

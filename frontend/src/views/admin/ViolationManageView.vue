@@ -3,9 +3,9 @@
  * 违约记录管理（FR-032）。
  *
  * 查询口径：违约类型 + 产生时间区间 + 学号（全部服务端分页）→ 列表 → 详情抽屉。
- * 只读页面：不含导出（FR-033 已排除），也不设「撤销违约 / 申诉」入口（FR-024 已排除）。
- * 手动违约登记的**入口在「预约管理」页的详情抽屉**（FR-023 只能针对「使用中」的预约单），
- * 本页因此不重复提供写操作，避免出现两个来源不一致的登记入口。
+ * 只读页面：不含导出（FR-033 已排除）；违约申诉（FR-024）的审核入口在「违约申诉」页，
+ * 本页展示每条记录的有效 / 已撤销状态与申诉状态。
+ * 手动违约登记的**入口在「预约管理」页的详情抽屉**（FR-023 只能针对「使用中」的预约单）。
  */
 import { onMounted } from 'vue'
 
@@ -56,7 +56,7 @@ onMounted(() => {
   <div class="page">
     <PageHeader
       title="违约记录管理"
-      subtitle="查询学生的违约记录"
+      subtitle="查询学生的违约记录、有效性及申诉状态"
     />
 
     <FilterBar :loading="loading" @search="onSearch" @reset="onReset">
@@ -119,7 +119,7 @@ onMounted(() => {
 
       <template v-else>
         <div class="table-wrap">
-          <el-table :data="items" size="small" border style="min-width: 1080px">
+          <el-table :data="items" size="small" border style="min-width: 1240px">
             <el-table-column label="记录号" width="92">
               <template #default="{ row }">
                 <el-button link type="primary" @click="openDetail(row)">#{{ row.id }}</el-button>
@@ -136,8 +136,22 @@ onMounted(() => {
               </template>
             </el-table-column>
 
+            <el-table-column label="状态" width="140">
+              <template #default="{ row }">
+                <div class="status-cell">
+                  <StatusTag kind="violationState" :value="row.revoked_at ? '已撤销' : '有效'" />
+                  <StatusTag v-if="row.appeal_status" kind="appeal" :value="row.appeal_status" />
+                </div>
+              </template>
+            </el-table-column>
+
             <el-table-column label="违约原因" min-width="220" show-overflow-tooltip>
-              <template #default="{ row }">{{ row.reason }}</template>
+              <template #default="{ row }">
+                <span>{{ row.reason }}</span>
+                <span v-if="row.revoked_at" class="ssr-text-muted">
+                  （撤销依据：{{ row.revoke_reason || '—' }}）
+                </span>
+              </template>
             </el-table-column>
 
             <el-table-column label="关联预约单" min-width="240">
@@ -182,9 +196,12 @@ onMounted(() => {
     <el-alert class="notice" type="info" :closable="false" show-icon title="关于违约记录">
       <p>
         「自动违约」由系统在签到截止后记录，「手动违约」由管理员登记；
-        累计违约满 3 次，账户会被限制 7 天。
+        累计有效违约满 3 次，账户会被限制 7 天。
       </p>
-      <p>如对记录有疑问，可到「我的投诉」提交反馈。</p>
+      <p>
+        学生可在记录产生后 7 天内对记录申诉 1 次；管理员在「违约申诉」页审核。
+        审核通过后该条记录标记为「已撤销」，不计入有效违约次数、阈值判定与看板统计。
+      </p>
     </el-alert>
 
     <ViolationDetailDrawer v-model="detailVisible" :violation="detail" :directory="directory" />
@@ -217,6 +234,12 @@ onMounted(() => {
   display: flex;
   justify-content: flex-end;
   padding-top: 12px;
+}
+
+.status-cell {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 .w-260 {

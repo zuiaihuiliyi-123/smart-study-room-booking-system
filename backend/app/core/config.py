@@ -67,6 +67,11 @@ class Settings(BaseSettings):
     scheduler_retry_delay_seconds: int = 5
     # ST-063：已处理投诉超过该天数未关闭则自动关闭（候选 7 天，BR-014 相关，待确认）
     complaint_close_days: int = 7
+    # ---- 候补排队 MVP（v0.2.0 工作线 B） ----
+    #: 功能开关：默认关闭；关闭时候补接口不可用，预约 / 取消 / 选座保持基线行为。
+    #: 优先资格时长与每人活跃候补上限读取系统规则参数
+    #: ``waitlist_offer_minutes`` / ``waitlist_max_active``（见 core/policy.py，默认 10 分钟 / 2 条）。
+    waitlist_enabled: bool = False
     # ---- 注册策略（A2） ----
     #: 是否开放学生自助注册；关闭后由管理员批量开户（课程演示默认开放）。
     registration_enabled: bool = True
@@ -83,6 +88,28 @@ class Settings(BaseSettings):
     login_attempt_retention_days: int = 30
     # 测试环境通过环境变量关闭定时任务，避免后台任务连接真实数据库
     scheduler_enabled: bool = True
+    # 独立调度进程在 MySQL 上持有的单实例咨询锁名（SELECT GET_LOCK）。
+    scheduler_lock_name: str = "ssr_scheduler"
+
+    # ---- 可观测性与健康检查（线 C） ----
+    #: 应用日志级别（DEBUG/INFO/WARNING/ERROR）；uvicorn 自身日志级别由启动参数决定。
+    log_level: str = "INFO"
+    #: true 时应用日志输出单行 JSON（容器/生产环境）；默认文本格式便于本地开发与 pytest。
+    log_json: bool = False
+    #: 慢请求告警阈值（毫秒），超过时访问日志记为 WARNING。
+    slow_request_threshold_ms: int = 200
+    #: /health/ready 是否把调度心跳作为就绪条件（Web 与调度分进程部署时设为 true）。
+    health_require_scheduler: bool = False
+    #: 调度心跳允许的最大间隔（秒）；超过视为调度器停摆。
+    scheduler_heartbeat_timeout_seconds: int = 300
+
+    # ---- X1 规则参数中心（system_configs 覆盖值） ----
+    #: 进程内缓存规则参数覆盖值的有效秒数；写入后本进程立即失效，API 与 scheduler 两进程 ≤ 该值收敛。
+    system_config_cache_seconds: int = 10
+    #: 以下为 v0.2.0 新增规则（候补递补 / 违约申诉）的默认值，仅作默认回落；运行时可被系统管理员覆盖。
+    waitlist_offer_minutes: int = 10
+    waitlist_max_active: int = 2
+    appeal_window_days: int = 7
 
     #: JWT 密钥的安全占位符：出现在配置中即视为未替换，启动校验会拒绝。
     JWT_SECRET_PLACEHOLDER: str = "change-me-in-env"

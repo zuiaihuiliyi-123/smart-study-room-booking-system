@@ -16,6 +16,7 @@ import type {
   Seat,
   StationMessage,
   Violation,
+  ViolationAppeal,
 } from '@/types'
 
 import { RULES, restrictionUntil } from './rules'
@@ -28,10 +29,12 @@ export interface UserRecord extends CurrentUser {
   created_at: string
 }
 
-/** 预约记录：比响应体多出幂等键与更新时间（仅内部使用）。 */
+/** 预约记录：比响应体多出幂等键、更新时间与自动结束标记（仅内部使用）。 */
 export interface ReservationRecord extends Reservation {
   idempotency_key: string
   updated_at: string
+  /** ST-025 系统自动结束标记；主动签退为 false（与后端 reservations.auto_completed 对齐） */
+  auto_completed?: boolean
 }
 
 /** 站内消息记录：响应体（MessageRead）不含 user_id，归属关系只存在于 mock 内部。 */
@@ -61,6 +64,7 @@ export interface MockDb {
   seats: Seat[]
   reservations: ReservationRecord[]
   violations: Violation[]
+  violation_appeals: ViolationAppeal[]
   reviews: Review[]
   complaints: Complaint[]
   blacklist: BlacklistEntry[]
@@ -307,11 +311,37 @@ export function createSession(userId: number): string {
       return entry
     }
 
-    /** 重新统计某用户的累计违约次数，保证账户计数与违约记录一致。 */
+    /** 重新统计某用户的累计**有效**违约次数（已撤销记录不计入，FR-024）。 */
     export function recountViolations(userId: number): number {
       const db = getDb()
       const user = db.users.find((item) => item.id === userId)
       if (!user) return 0
-      user.violation_count = db.violations.filter((item) => item.user_id === userId).length
+      user.violation_count = db.violations.filter(
+        (item) => item.user_id === userId && item.revoked_at === null,
+      ).length
       return user.violation_count
+    }
+
+    /** 某条违约记录对应的申诉（每条记录最多 1 条）。 */
+    export function appealOfViolation(violationId: number): ViolationAppeal | undefined {
+      return getDb().violation_appeals.find((item) => item.violation_id === violationId)
+    }
+
+    /** 列表返回时给违约记录回填 appeal_id / appeal_status。 */
+    export function withAppeal(violation: Violation): Violation {
+      const appeal = appealOfViolation(violation.id)
+      return appeal
+        ? { ...violation, appeal_id: appeal.id, appeal_status: appeal.status }
+        : { ...violation, appeal_id: null, appeal_status: null }
+    }
+
+    /** 某用户当前生效中的黑名单记录（未解除且未过期；手动限制到期后仍生效）。 */
+    export function activeBlacklistOf(userId: number): BlacklistEntry[] {
+      const now = serverNow().getTime()
+      return getDb().blacklist.filter((entry) => {
+        if (entry.user_id !== userId || entry.released_at !== null) return false
+        if (entry.mode === '手动') return true
+        if (entry.expire_at === null) return true
+        return new Date(entry.expire_at.replace(' ', 'T')).getTime() > now
+      })
     }

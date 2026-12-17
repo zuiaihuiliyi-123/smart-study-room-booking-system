@@ -33,8 +33,8 @@ from app.models.reservation_slot import ReservationSlot
 from app.models.room import Room
 from app.models.seat import Seat
 from app.models.user import User
-from app.services import notification_service, reservation_service
 from app.schemas.reservation import ReservationCreate
+from app.services import notification_service, reservation_service
 from app.utils import time_utils
 
 
@@ -138,7 +138,7 @@ def test_concurrent_same_seat_same_slot_only_one_succeeds(concurrent_db) -> None
     with ThreadPoolExecutor(max_workers=8) as pool:
         futures = [pool.submit(attempt, uid) for uid in user_ids]
         # 轻微错开提交以加剧竞争
-        for f in futures:
+        for _ in futures:
             _time.sleep(0.001)
         for fut in as_completed(futures):
             uid, status = fut.result()

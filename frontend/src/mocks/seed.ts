@@ -16,6 +16,7 @@ import type {
   Room,
   Seat,
   Violation,
+  ViolationAppeal,
 } from '@/types'
 
 import type { MockDb, MessageRecord, ReservationRecord, UserRecord } from './db'
@@ -120,6 +121,8 @@ interface ReservationSeed {
   checkOut?: number
   cancelAt?: Date
   cancelReason?: string
+  /** 系统自动结束（ST-025） */
+  auto?: boolean
 }
 
 export function buildSeed(): MockDb {
@@ -190,8 +193,9 @@ export function buildSeed(): MockDb {
         cancel_reason: seed.cancelReason ?? null,
         created_at: formatDateTime(seed.createdAt),
         idempotency_key: `seed-${reservationSeq}`,
-      updated_at: formatDateTime(seed.createdAt),
-    }
+        updated_at: formatDateTime(seed.createdAt),
+        auto_completed: seed.auto === true,
+      }
     reservations.push(record)
     reservationSeq += 1
     return record
@@ -255,8 +259,42 @@ export function buildSeed(): MockDb {
           : '现场巡查发现超时占座并影响他人，管理员登记',
       operator_id: seed.operator,
       created_at: formatDateTime(combine(addDays(today, seed.detectedDayOffset), seed.detectedMinute)),
+      revoked_at: null,
+      revoked_by: null,
+      revoke_reason: null,
+      appeal_id: null,
+      appeal_status: null,
     })
     violationSeq += 1
+  }
+
+  // ①-A FR-024 申诉样本：学生 1 对第一条违约记录提交了待审核申诉
+  const firstViolation = violations[0]
+  const violationAppeals: ViolationAppeal[] = firstViolation
+    ? [
+        {
+          id: 1,
+          violation_id: firstViolation.id,
+          user_id: firstViolation.user_id,
+          reason: '当天已到馆签到，系统未记录到签到，申请核实',
+          status: '待审核',
+          handler_id: null,
+          handle_note: null,
+          handled_at: null,
+          created_at: formatDateTime(addMinutes(now, -90)),
+          violation_type: firstViolation.type,
+          violation_reason: firstViolation.reason,
+          violation_created_at: firstViolation.created_at,
+          reservation_id: firstViolation.reservation_id,
+        },
+      ]
+    : []
+  for (const violation of violations) {
+    const appeal = violationAppeals.find((item) => item.violation_id === violation.id)
+    if (appeal) {
+      violation.appeal_id = appeal.id
+      violation.appeal_status = appeal.status
+    }
   }
 
   // ② 近 7 天的已完成预约：看板「各座位已使用时段数」与折线图的数据形状来源
@@ -283,6 +321,22 @@ export function buildSeed(): MockDb {
       })
     }
   }
+
+  // ②-1 自动结束样本（ST-025）：用于演示「记录使用时长」只统计主动签退，
+  // 自动结束计入完成次数与学习天数但不产生主动签退时长。
+  const autoEndDay = addDays(today, -4)
+  pushReservation({
+    user: 1,
+    seatNo: 'B-01',
+    day: autoEndDay,
+    start: 12 * 60,
+    end: 12 * 60 + 45,
+    status: '已完成',
+    createdAt: combine(addDays(autoEndDay, -1), 20 * 60),
+    checkIn: 12 * 60 + 2,
+    checkOut: 12 * 60 + 45,
+    auto: true,
+  })
 
   // ③ 今日/明日预约：覆盖 5 种状态、相邻时段占用、签到窗口与受限账户既有预约
   const demo = demoTarget(now, today)
@@ -566,7 +620,9 @@ const blacklist: BlacklistEntry[] = [
 ]
 
 for (const user of users) {
-  user.violation_count = violations.filter((item) => item.user_id === user.id).length
+  user.violation_count = violations.filter(
+    (item) => item.user_id === user.id && item.revoked_at === null,
+  ).length
 }
 
 // ⑨ 审计日志样本（只读查询页演示）
@@ -635,6 +691,7 @@ return {
   seats,
   reservations,
   violations,
+  violation_appeals: violationAppeals,
   reviews,
   complaints,
   blacklist,

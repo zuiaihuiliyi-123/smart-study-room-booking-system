@@ -7,6 +7,17 @@ from app.models.audit_log import AuditLog
 from app.schemas.audit import AuditLogRead
 from app.schemas.common import PageResult
 
+#: 与 AuditLog.reason 列宽（VARCHAR(255)）一致；用户填写的审核说明 / 驳回理由
+#: 允许更长（如申诉 / 投诉的 500 字），写入审计前在此统一截断，避免 MySQL
+#: 严格模式下因超长触发 DataError 使业务操作失败。
+REASON_MAX_LENGTH = 255
+
+
+def _clip(value: str | None, limit: int) -> str | None:
+    if value is None or len(value) <= limit:
+        return value
+    return value[: limit - 1] + "…"
+
 
 def record(
     db: Session,
@@ -25,7 +36,7 @@ def record(
         action_type=action_type,
         target_type=target_type,
         target_id=target_id,
-        reason=reason,
+        reason=_clip(reason, REASON_MAX_LENGTH),
         before_value=before_value,
         after_value=after_value,
     )

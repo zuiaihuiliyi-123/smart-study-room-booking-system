@@ -41,6 +41,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '我的预约' },
       },
       {
+        path: 'learning',
+        name: 'student-learning',
+        component: () => import('@/views/student/LearningStatsView.vue'),
+        meta: { title: '学习数据' },
+      },
+      {
         path: 'violations',
         name: 'student-violations',
         component: () => import('@/views/student/MyViolationsView.vue'),
@@ -71,21 +77,25 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/layouts/AdminLayout.vue'),
     meta: { roles: ['自习室管理员', '系统管理员'] },
     children: [
-      // 系统管理员（R-04）本版无业务操作权限（BR-018 §4.1.1 定稿矩阵），
-      // 仅未来"全局参数配置"归其所有（本期未实现）。业务页 roles 只含业务管理员，
-      // 系统管理员由根 redirect 导向下方 notice 页，避免进入业务页被 403 刷屏。
+      // 系统管理员（R-04）仅拥有全局规则参数配置权限（BR-018）：根路径导向「系统设置」；
+      // 业务页 roles 只含业务管理员（R-02），系统管理员不会进入业务页。
       {
         path: '',
         redirect: () => {
           const auth = useAuthStore()
-          return auth.isSystemAdmin ? '/admin/notice' : '/admin/dashboard'
+          return auth.isSystemAdmin ? '/admin/system-config' : '/admin/dashboard'
         },
       },
       {
+        // 旧系统管理员提示页路由保留重定向兼容（书签/旧链接仍可用）
         path: 'notice',
-        name: 'admin-notice',
-        component: () => import('@/views/admin/SystemAdminNoticeView.vue'),
-        meta: { title: '系统管理员', roles: ['自习室管理员', '系统管理员'] },
+        redirect: '/admin/system-config',
+      },
+      {
+        path: 'system-config',
+        name: 'admin-system-config',
+        component: () => import('@/views/admin/SystemConfigView.vue'),
+        meta: { title: '系统设置', roles: ['系统管理员'] },
       },
       {
         path: 'profile',
@@ -124,6 +134,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '违约管理', roles: ['自习室管理员'] },
       },
       {
+        path: 'appeals',
+        name: 'admin-appeals',
+        component: () => import('@/views/admin/ViolationAppealManageView.vue'),
+        meta: { title: '违约申诉', roles: ['自习室管理员'] },
+      },
+      {
         path: 'complaints',
         name: 'admin-complaints',
         component: () => import('@/views/admin/ComplaintManageView.vue'),
@@ -159,7 +175,7 @@ const routes: RouteRecordRaw[] = [
     path: '/',
     redirect: () =>
         useAuthStore().isAdmin ? '/admin/dashboard'
-          : useAuthStore().isSystemAdmin ? '/admin/notice'
+          : useAuthStore().isSystemAdmin ? '/admin/system-config'
           : '/student/home',
     },
     {
@@ -187,7 +203,7 @@ router.beforeEach((to) => {
   if (roles && auth.user && !roles.includes(auth.user.role)) {
     // 角色不符：按身份回到各自的合法首页，避免越权进入或误导向学生端
     if (auth.isAdmin) return '/admin/dashboard'
-    if (auth.isSystemAdmin) return '/admin/notice'
+    if (auth.isSystemAdmin) return '/admin/system-config'
     return '/student/home'
   }
   return true

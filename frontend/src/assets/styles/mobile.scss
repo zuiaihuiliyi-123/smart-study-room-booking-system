@@ -353,7 +353,7 @@
   }
 
   .student-shell .phone-links {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     a {
       flex-direction: column;
       font-size: 13px;

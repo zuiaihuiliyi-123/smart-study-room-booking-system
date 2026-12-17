@@ -8,7 +8,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core import policy
 from app.core.exceptions import BusinessError
 from app.models.blacklist import BlacklistEntry
 from app.models.enums import AccountStatus, BlacklistMode, MessageType, Role
@@ -74,12 +74,19 @@ def _clear_stale_auto_keys(db: Session, user_id: int, now: datetime) -> None:
 
 
 def _last_auto_release(db: Session, user_id: int) -> datetime | None:
-    """最近一次自动限制解除时间，作为违约计数清零的重置点。"""
+    """最近一次自动限制**期满**解除时间，作为违约计数清零的重置点。
+
+    只有期限届满的解除（ST-042）才清零计数；FR-024 申诉通过导致的提前
+    解除（released_at < expire_at）或管理员提前解除不构成计数重置点，
+    否则尚未清零的有效违约记录会被错误排除在阈值判定之外。
+    """
     return db.scalar(
         select(func.max(BlacklistEntry.released_at)).where(
             BlacklistEntry.user_id == user_id,
             BlacklistEntry.mode == BlacklistMode.AUTO.value,
             BlacklistEntry.released_at.is_not(None),
+            BlacklistEntry.expire_at.is_not(None),
+            BlacklistEntry.released_at >= BlacklistEntry.expire_at,
         )
     )
 
@@ -324,6 +331,88 @@ def release_entry(
     return entry
 
 
+def recalculate_violation_count(
+    db: Session, user_id: int, *, now: datetime | None = None
+) -> int:
+    """FR-024：按**有效**违约记录显式重算 ``user.violation_count``。
+
+    - 有效违约 = 未撤销（``revoked_at IS NULL``）的违约记录；
+    - 遵循与 ``restrict_if_threshold`` 一致的重置口径：只统计最近一次
+      自动限制**期满**解除之后的记录（申诉提前解除不重置计数）；
+    - 与 ``max(旧计数, 记录数)`` 不同，这里是真正的重算：撤销违约后计数
+      必须能够回退，因此直接以有效记录数为准。
+
+    调用方负责事务提交；这里只 flush 使重算结果在当前事务内可见。
+    """
+    user = db.get(User, user_id)
+    if user is None:
+        return 0
+    last_reset = _last_auto_release(db, user_id)
+    stmt = (
+        select(func.count())
+        .select_from(ViolationRecord)
+        .where(
+            ViolationRecord.user_id == user_id,
+            ViolationRecord.revoked_at.is_(None),
+        )
+    )
+    if last_reset is not None:
+        stmt = stmt.where(ViolationRecord.created_at > last_reset)
+    count = int(db.scalar(stmt) or 0)
+    user.violation_count = count
+    db.flush()
+    return count
+
+
+def release_auto_for_appeal(
+    db: Session,
+    user: User,
+    *,
+    operator_id: int,
+    reason: str,
+    now: datetime | None = None,
+) -> list[BlacklistEntry]:
+    """FR-024：申诉通过、有效违约低于阈值时解除**自动**限制。
+
+    只解除 ``mode=自动`` 的生效中记录；管理员手动加入的限制（ST-041）
+    源于独立的管理决定，不因违约申诉而自动解除。解除后若已无其它有效
+    限制，账户由「受限」恢复为「正常」；否则（仍存在手动限制）保持受限。
+    返回本次解除的自动限制记录（调用方在事务提交后发送站内消息）。
+    """
+    current = now or time_utils.now()
+    # 会话 autoflush=False：先落盘本事务内违约撤销 / 计数重算的变更
+    db.flush()
+    active = _active_entries(db, user.id, current)
+    auto_entries = [
+        entry for entry in active if entry.mode == BlacklistMode.AUTO.value
+    ]
+    if not auto_entries:
+        # 没有自动限制时仍同步一次账户状态，避免遗留的受限状态与有效限制不一致
+        _sync_account_status(db, user, current)
+        db.flush()
+        return []
+
+    before_status = user.account_status
+    for entry in auto_entries:
+        entry.released_at = current
+        entry.release_reason = reason
+        entry.active_user_id = None
+    released_status = _sync_account_status(db, user, current)
+
+    audit_service.record(
+        db,
+        operator_id=operator_id,
+        action_type="BLACKLIST_RELEASE",
+        target_type="USER",
+        target_id=user.id,
+        reason=reason,
+        before_value=before_status,
+        after_value=released_status,
+    )
+    db.flush()
+    return auto_entries
+
+
 def restrict_if_threshold(
     db: Session, user_id: int, now: datetime | None = None, *, commit: bool = True
 ) -> BlacklistEntry | None:
@@ -344,11 +433,19 @@ def restrict_if_threshold(
     if user.role != Role.STUDENT.value:
         return None
 
-    # 以违约记录数回写累计次数，保证计数与记录一致（ST-034 幂等）。
-    # 自动限制到期解除后计数清零（裁决 D1），因此只统计最近一次自动解除之后的记录。
+    # 以有效违约记录数回写累计次数，保证计数与记录一致（ST-034 幂等）。
+    # FR-024：已被申诉撤销的违约记录（revoked_at 非空）不计入有效违约。
+    # 自动限制到期解除后计数清零（裁决 D1），因此只统计最近一次期满解除之后的记录。
+    threshold = policy.get(db, "violation_threshold")
+    restriction_days = policy.get(db, "restriction_days")
     last_reset = _last_auto_release(db, user_id)
-    record_stmt = select(func.count()).select_from(ViolationRecord).where(
-        ViolationRecord.user_id == user_id
+    record_stmt = (
+        select(func.count())
+        .select_from(ViolationRecord)
+        .where(
+            ViolationRecord.user_id == user_id,
+            ViolationRecord.revoked_at.is_(None),
+        )
     )
     if last_reset is not None:
         record_stmt = record_stmt.where(ViolationRecord.created_at > last_reset)
@@ -357,7 +454,7 @@ def restrict_if_threshold(
     count = max(user.violation_count, record_count)
     user.violation_count = count
 
-    if count < settings.violation_threshold:
+    if count < threshold:
         if not commit:
             # 计数回写仍需在调用方事务中可见
             db.flush()
@@ -370,10 +467,10 @@ def restrict_if_threshold(
 
     entry = BlacklistEntry(
         user_id=user.id,
-        reason=f"累计有效违约达到 {settings.violation_threshold} 次（BR-009）",
+        reason=f"累计有效违约达到 {threshold} 次（BR-009）",
         mode=BlacklistMode.AUTO.value,
         start_at=now,
-        expire_at=now + timedelta(days=settings.restriction_days),
+        expire_at=now + timedelta(days=restriction_days),
         operator_id=None,
         active_user_id=user.id,
     )
@@ -413,7 +510,7 @@ def restrict_if_threshold(
         message_type=MessageType.SYSTEM,
         title="账户已被自动限制",
         content=(
-            f"你因累计有效违约达到 {settings.violation_threshold} 次，"
+            f"你因累计有效违约达到 {threshold} 次，"
             f"账户已被自动限制{expire_text}。"
         ),
         related_type="黑名单",

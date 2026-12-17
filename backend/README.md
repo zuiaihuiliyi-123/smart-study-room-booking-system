@@ -98,6 +98,7 @@ python -m scripts.bootstrap_db ensure --root-user root
 - 修改模型后由负责人执行 `alembic revision --autogenerate -m "..."`，审核迁移文件后与模型一起提交。
 - 已经执行过的迁移不要修改；有新增变化就新建 revision。
 - 每次 `git pull` 后先执行 `alembic current` 和 `alembic upgrade head`；提交前执行 `alembic check`。
+- Windows 上没有激活虚拟环境时，`alembic` 不在 PATH 中（会报“无法将 alembic 项识别为 cmdlet…”）。改用仓库内的包装脚本即可，参数与 `alembic` 完全一致：`.venv\Scripts\python.exe -m alembic current` 或 `.\alembic.bat current`（等价，脚本会自动切到 `backend` 目录）。
 
 ## 分层约定
 

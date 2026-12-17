@@ -43,6 +43,14 @@ class ViolationType(str, Enum):
     MANUAL = "手动违约"
 
 
+class AppealStatus(str, Enum):
+    """违约申诉状态（FR-024）。每条违约记录最多申诉一次。"""
+
+    PENDING = "待审核"
+    APPROVED = "已通过"
+    REJECTED = "已驳回"
+
+
 class ComplaintStatus(str, Enum):
     """投诉状态（SM-04）。"""
 
@@ -70,3 +78,20 @@ class MessageType(str, Enum):
     VIOLATION = "违约通知"
     COMPLAINT = "投诉反馈"
     SYSTEM = "系统通知"
+
+
+class WaitlistStatus(str, Enum):
+    """候补条目状态（v0.2.0 工作线 B MVP）。
+
+    - 排队中：在队列中等待释放；
+    - 优先中：已获得某释放座位 10 分钟优先预约资格；
+    - 已兑现：持有人在资格期内完成预约；
+    - 已过期：优先资格到期未下单，已顺延下一位；
+    - 已取消：用户主动退出候补。
+    """
+
+    QUEUED = "排队中"
+    PRIORITY = "优先中"
+    FULFILLED = "已兑现"
+    EXPIRED = "已过期"
+    CANCELLED = "已取消"

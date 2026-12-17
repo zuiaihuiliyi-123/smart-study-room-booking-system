@@ -33,6 +33,13 @@ const restrictText = computed(() =>
   restrictUntilText(props.error?.restrictUntil ?? '') || '管理员手动限制，须由管理员解除',
 )
 
+/** 查询失败标题：候补优先资格期间对他人的 409 单独说明，不笼统显示「查询失败」 */
+const errorTitle = computed(() => {
+  if (props.error?.kind === 'restricted') return '账户受限，暂不可预约'
+  if (props.error?.code === 'WAITLIST_PRIORITY_HOLD') return '该时段候补用户优先预约中'
+  return '查询失败'
+})
+
 /**
  * 查询中是否已经有可显示的地图。
  *
@@ -68,7 +75,7 @@ const emit = defineEmits<{
         type="error"
         :closable="false"
         show-icon
-        :title="props.error.kind === 'restricted' ? '账户受限，暂不可预约' : '查询失败'"
+        :title="errorTitle"
       >
         <p>{{ props.error.message }}</p>
         <p v-if="props.error.kind === 'restricted'" class="ssr-text-muted">

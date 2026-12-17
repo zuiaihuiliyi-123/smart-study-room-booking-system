@@ -34,6 +34,8 @@ export const BOOKING_RULES = {
   violationThreshold: 3,
   /** BR-010 触发限制后的限制天数（期满自动解除） */
   restrictionDays: 7,
+  /** FR-024 违约记录产生后允许申诉的天数（每条记录限 1 次） */
+  appealDays: 7,
 } as const
 
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'] as const
@@ -550,6 +552,25 @@ export function buildJudgements(ctx: JudgementContext): JudgementItem[] {
       CODE_TO_JUDGEMENT[code] ??
       RULE_TO_JUDGEMENT[rule] ??
       null
+
+    // v0.2.0 工作线 B：候补优先资格期间对他人的选座 / 提交返回 409，
+    // 不能归为座位占用冲突（否则会被错误地提示成「该时段已被预约」）。
+    if (
+      code === 'WAITLIST_PRIORITY_HOLD' ||
+      code === 'WAITLIST_NOT_FULL' ||
+      code === 'WAITLIST_DISABLED' ||
+      code === 'WAITLIST_NOT_ACTIVE' ||
+      code === 'WAITLIST_ENTRY_NOT_FOUND'
+    ) {
+      return {
+        kind: 'rule',
+        message: serverMessage || '该操作当前不可用，请稍后再试',
+        judgement: null,
+        code,
+        rule,
+        restrictUntil,
+      }
+    }
 
     // FR-014 / NFR-003：座位时段冲突（C3）与并发写入冲突（至多一条成功）。
     // C1/C2 资源不可用同样是 409，但必须保留原判定项与提示；C4 是本人冲突，也不能归为座位冲突。

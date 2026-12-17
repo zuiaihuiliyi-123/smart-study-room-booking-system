@@ -1,0 +1,120 @@
+# 智慧自习室预约与管理系统 · 生产化一键部署（MySQL + API + 独立调度器 + Nginx 前端）
+#
+# 用法：
+#   1) cp .env.production.example .env.production 并填写必填项（MYSQL_PASSWORD /
+#      MYSQL_ROOT_PASSWORD / JWT_SECRET_KEY）
+#   2) docker compose --env-file .env.production up -d --build
+#   3) 访问 http://<主机>:${WEB_PORT:-8080}
+#      就绪检查 http://<主机>:${WEB_PORT:-8080}/health/ready（经 web 反代到 api）
+#
+# 说明：
+#   - api 容器 SCHEDULER_ENABLED=false，只跑 Web；scheduler 容器单独运行
+#     `python -m app.tasks.run_scheduler`，并用 MySQL GET_LOCK 保证单实例。
+#   - api 容器 healthcheck 用 /health/live（进程存活），避免与"就绪需要调度心跳"形成依赖环；
+#     对外/运维用 /health/ready 查看完整就绪状态（含数据库、迁移版本、调度心跳）。
+#   - mysql 默认不映射宿主机 3306，避免与本机已安装的 MySQL 冲突；仅 compose 网络内部可达。
+#   - 本地开发仍使用仓库根目录 start.bat，与容器部署互不影响。
+
+name: smart-study-room
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env.production 中设置 MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: smart_study_room
+      MYSQL_USER: study_app
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?请在 .env.production 中设置 MYSQL_PASSWORD}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [ssr]
+
+  api:
+    build:
+      context: ./backend
+    image: ssr-backend:latest
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      TZ: Asia/Shanghai
+      APP_TIMEZONE: Asia/Shanghai
+      DATABASE_URL: mysql+pymysql://study_app:${MYSQL_PASSWORD}@mysql:3306/smart_study_room?charset=utf8mb4
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?请在 .env.production 中设置 JWT_SECRET_KEY（openssl rand -hex 32）}
+      CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:8080"]}'
+      REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-false}
+      REGISTRATION_WHITELIST: ${REGISTRATION_WHITELIST:-}
+      # Web 进程不跑调度器，调度由 scheduler 容器单独承担（支持多 worker / 多实例）
+      SCHEDULER_ENABLED: "false"
+      # /health/ready 将调度心跳纳入就绪条件（外部经 web 的 /health/ready 查看）
+      HEALTH_REQUIRE_SCHEDULER: "true"
+      LOG_JSON: "true"
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    command:
+      - sh
+      - -c
+      - alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${UVICORN_WORKERS:-1}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=3).status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [ssr]
+
+  scheduler:
+    build:
+      context: ./backend
+    image: ssr-backend:latest
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      TZ: Asia/Shanghai
+      APP_TIMEZONE: Asia/Shanghai
+      DATABASE_URL: mysql+pymysql://study_app:${MYSQL_PASSWORD}@mysql:3306/smart_study_room?charset=utf8mb4
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?请在 .env.production 中设置 JWT_SECRET_KEY（openssl rand -hex 32）}
+      SCHEDULER_ENABLED: "true"
+      LOG_JSON: "true"
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    command: ["python", "-m", "app.tasks.run_scheduler"]
+    networks: [ssr]
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_API_BASE_URL: /api/v1
+        VITE_USE_MOCK: "false"
+        VITE_SHOW_DEMO_ACCOUNTS: ${VITE_SHOW_DEMO_ACCOUNTS:-false}
+    image: ssr-frontend:latest
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    networks: [ssr]
+
+volumes:
+  mysql_data:
+
+networks:
+  ssr:
+    driver: bridge

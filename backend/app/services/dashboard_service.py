@@ -107,6 +107,8 @@ def get_overview(db: Session, room_id: int | None = None) -> StatOverview:
     violation_conditions = [
         ViolationRecord.created_at >= today_start,
         ViolationRecord.created_at < today_end,
+        # FR-024：只统计有效违约；申诉通过被撤销的记录不计入看板。
+        ViolationRecord.revoked_at.is_(None),
         # 违约只统计学生；管理员账号不参与学生违约体系。
         ViolationRecord.user_id.in_(
             select(User.id).where(User.role == Role.STUDENT.value)
@@ -260,6 +262,8 @@ def get_violation_top(
     conditions = [
         ViolationRecord.created_at >= period_start,
         ViolationRecord.created_at < period_end,
+        # FR-024：排行榜只计有效违约，已撤销记录不参与聚合与总数。
+        ViolationRecord.revoked_at.is_(None),
         # 违约排行榜只统计学生，管理员账号不进入学生违约 Top。
         ViolationRecord.user_id.in_(
             select(User.id).where(User.role == Role.STUDENT.value)
@@ -343,6 +347,8 @@ def get_trend(
     violation_stmt = select(ViolationRecord).where(
         ViolationRecord.created_at >= period_start,
         ViolationRecord.created_at < period_end,
+        # FR-024：趋势只统计有效违约，已撤销记录不计入每日违约数。
+        ViolationRecord.revoked_at.is_(None),
         # 违约趋势只统计学生；历史管理员数据不计入学生违约统计。
         ViolationRecord.user_id.in_(
             select(User.id).where(User.role == Role.STUDENT.value)

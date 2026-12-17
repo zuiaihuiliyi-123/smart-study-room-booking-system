@@ -8,7 +8,7 @@ import BookingResultPanel from '@/components/booking/BookingResultPanel.vue'
 import SeatDetailDrawer from '@/components/booking/SeatDetailDrawer.vue'
 import type { MatrixCell } from '@/components/booking/types'
 import PageHeader from '@/components/PageHeader.vue'
-import { type SeatCellState, timeRangeText } from '@/utils/bookingRules'
+import { type SeatCellState, shortTime, timeRangeText } from '@/utils/bookingRules'
 import { useSeatBooking } from '@/utils/useSeatBooking'
 
 const router = useRouter()
@@ -66,7 +66,13 @@ const {
   openSeat,
   submit,
   findAlternative,
+  waitlistStatus,
+  waitlistJoining,
+  joinWaitlist,
 } = useSeatBooking()
+
+/** 当前用户在该时段的候补条目（排队中 / 优先中）；无则为 null */
+const myWaitlist = computed(() => waitlistStatus.value?.my_entry ?? null)
 
 const dateText = computed(
   () =>
@@ -151,6 +157,37 @@ watch(() => filters.reserveDate, applyDateChange)
         @date-change="applyDateChange"
       />
 
+      <!-- 候补排队 MVP（v0.2.0 工作线 B）：仅满员可候补；优先资格需自行选座提交，不自动下单 -->
+      <section v-if="waitlistStatus?.enabled" class="waitlist-bar" aria-label="候补排队">
+        <el-alert
+          v-if="myWaitlist?.status === '优先中'"
+          type="success"
+          :closable="false"
+          show-icon
+          :title="`候补优先资格生效中：座位 ${myWaitlist.granted_seat_no ?? '—'} 已释放`"
+          :description="`请在 ${shortTime(myWaitlist.expires_at)} 前在下方选择该座位并提交预约（系统不会自动下单）；过期将顺延下一位候补用户。`"
+        />
+        <div v-else-if="waitlistStatus.full" class="waitlist-bar__row">
+          <span v-if="myWaitlist?.status === '排队中'">
+            已加入候补 · 当前排位第 {{ myWaitlist.position ?? '—' }} 位（队列共
+            {{ waitlistStatus.queue_length }} 人）
+          </span>
+          <span v-else>
+            本时段已满员，可加入候补；有人取消时按排队顺序发放优先资格，须自行选座提交。
+          </span>
+          <el-button
+            v-if="myWaitlist?.status !== '排队中'"
+            type="primary"
+            plain
+            size="small"
+            :loading="waitlistJoining"
+            @click="joinWaitlist"
+          >
+            加入候补
+          </el-button>
+        </div>
+      </section>
+
       <BookingResultPanel
         :loading="loading"
         :error="loadError"
@@ -218,5 +255,22 @@ watch(() => filters.reserveDate, applyDateChange)
 
 .auto-notice {
   margin: 0;
+}
+
+.waitlist-bar {
+  margin: 0;
+}
+
+.waitlist-bar__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  color: var(--ssr-warning-ink);
+  background: var(--ssr-warning-bg);
+  border: 1px solid color-mix(in srgb, var(--ssr-warning) 32%, transparent);
+  border-radius: var(--ssr-radius);
 }
 </style>

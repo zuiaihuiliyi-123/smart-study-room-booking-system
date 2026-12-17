@@ -3,7 +3,6 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.dependencies import require_booking_user
-from app.models.reservation import Reservation
 from app.models.user import User
 from app.schemas.common import MessageResponse
 from app.services import attendance_service

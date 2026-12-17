@@ -14,9 +14,10 @@ import { ElMessage } from 'element-plus'
 
 import { createReservation, listAvailableSeats } from '@/api/reservation'
 import { listRooms } from '@/api/room'
+import { getWaitlistSlotStatus, joinWaitlist } from '@/api/waitlist'
 import type { BookingFilters, MatrixGroup, SubmitState, SubmitSuccess } from '@/components/booking/types'
 import { useAuthStore } from '@/stores/auth'
-import type { Area, Reservation, Room, Seat } from '@/types'
+import type { Area, Reservation, Room, Seat, WaitlistSlotStatus } from '@/types'
 import {
   defaultSlotForDate,
   groupSeatsByArea,
@@ -85,6 +86,9 @@ export function useSeatBooking() {
   const closedIds = ref<ReadonlySet<number>>(new Set<number>())
   const loading = ref(true)
   const loadError = ref<BookingFailure | null>(null)
+  /** 候补排队（v0.2.0 工作线 B）：选座页时段候补状态；开关关闭时 enabled=false */
+  const waitlistStatus = ref<WaitlistSlotStatus | null>(null)
+  const waitlistJoining = ref(false)
 
   const filters = reactive<BookingFilters>({
     roomId: null,
@@ -475,6 +479,79 @@ function validationError(): string | null {
 /** 查询轮次：切换自习室 / 时段会连发多次，回来的顺序未必与发出的顺序一致。 */
 let querySeq = 0
 
+/** 当前筛选时段键：回来时用它判断候补状态是否已过期。 */
+function waitlistCombo(): string {
+  return [filters.roomId ?? 0, filters.reserveDate, filters.startTime, filters.endTime].join('|')
+}
+
+let waitlistPollTimer: ReturnType<typeof setInterval> | null = null
+const WAITLIST_POLL_MS = 5_000
+
+/** 取当前时段的候补状态（是否开启 / 是否满员 / 我的排位或优先资格）；失败静默。 */
+async function loadWaitlistStatus(): Promise<void> {
+  if (filters.roomId === null || !filters.reserveDate || !filters.startTime || !filters.endTime) {
+    waitlistStatus.value = null
+    return
+  }
+  const combo = waitlistCombo()
+  try {
+    const data = await getWaitlistSlotStatus({
+      room_id: filters.roomId,
+      reserve_date: filters.reserveDate,
+      start_time: filters.startTime,
+      end_time: filters.endTime,
+    })
+    if (waitlistCombo() !== combo) return
+    waitlistStatus.value = data
+  } catch {
+    if (waitlistCombo() === combo) waitlistStatus.value = null
+  }
+}
+
+/**
+ * 候补状态轮询（等待释放期间无需手动刷新）：
+ * - 变为「优先中」或优先资格结束（已兑现/过期/顺延）→ 重查座位可用性；
+ * - 他人原本被 409 拦截，候补优先解除后 → 自动恢复查询。
+ */
+async function pollWaitlist(): Promise<void> {
+  if (typeof document !== 'undefined' && document.hidden) return
+  const previous = waitlistStatus.value?.my_entry ?? null
+  const wasPriority = previous?.status === '优先中'
+  const wasBlocked = loadError.value?.code === 'WAITLIST_PRIORITY_HOLD'
+  await loadWaitlistStatus()
+  const current = waitlistStatus.value?.my_entry ?? null
+  const hasPriority = current?.status === '优先中'
+  const priorityChanged =
+    (hasPriority && current?.id !== previous?.id) || (wasPriority && !hasPriority)
+  const blockCleared =
+    wasBlocked &&
+    waitlistStatus.value?.enabled === true &&
+    waitlistStatus.value?.full === false
+  if (priorityChanged || blockCleared) {
+    await query(true)
+  }
+}
+
+/** 满员时加入候补；成功后刷新排位。 */
+async function joinWaitlistAction(): Promise<void> {
+  if (filters.roomId === null || waitlistJoining.value) return
+  waitlistJoining.value = true
+  try {
+    await joinWaitlist({
+      room_id: filters.roomId,
+      reserve_date: filters.reserveDate,
+      start_time: filters.startTime,
+      end_time: filters.endTime,
+    })
+    ElMessage.success('已加入候补，座位释放后将按顺序通知')
+    await loadWaitlistStatus()
+  } catch {
+    // 失败提示由请求拦截器统一给出（如未满员 / 功能未开启）
+  } finally {
+    waitlistJoining.value = false
+  }
+}
+
 /**
  * 校验不通过时**不再发请求**，但要保证界面不卡在「正在查询…」：
  * 之前只弹一条会消失的 toast，`loading` 留在 true，页面就永远转圈（收口轮修掉）。
@@ -591,12 +668,15 @@ async function query(force = false) {
     availableIds.value = data.availableIds
     closedIds.value = data.closedIds
     myReservations.value = data.myReservations
+    void loadWaitlistStatus()
   } catch (error) {
     if (seq !== querySeq) return
     // 失败不清空已选条件：filters 与 selectedSeatId 保持原值
     availableIds.value = null
     closedIds.value = new Set<number>()
     loadError.value = toBookingFailure(error)
+    // 候补优先资格期间他人选座会返回 409：仍取一次候补状态，用于展示「候补优先中」
+    void loadWaitlistStatus()
   } finally {
     if (seq === querySeq) loading.value = false
   }
@@ -734,6 +814,8 @@ async function submit() {
       availableIds.value = next
     }
     myReservations.value = [...myReservations.value, created]
+    // 候补持有人下单成功后资格已兑现：刷新页面的候补状态
+    void loadWaitlistStatus()
   } catch (error) {
     failure.value = toBookingFailure(error)
     submitState.value = 'idle'
@@ -781,6 +863,10 @@ onMounted(() => {
   // 刷新账户状态，保证 C5（用户资格）用的是服务端当前值
   void auth.fetchMe().catch(() => undefined)
   void bootstrap()
+  // 候补状态每 5 秒轮询一次：被授予优先资格 / 资格结束 / 他人封锁解除时自动刷新
+  waitlistPollTimer = setInterval(() => {
+    void pollWaitlist()
+  }, WAITLIST_POLL_MS)
 })
 
 onBeforeUnmount(() => {
@@ -788,6 +874,10 @@ onBeforeUnmount(() => {
   if (autoTimer) {
     clearTimeout(autoTimer)
     autoTimer = null
+  }
+  if (waitlistPollTimer) {
+    clearInterval(waitlistPollTimer)
+    waitlistPollTimer = null
   }
   querySeq += 1
 })
@@ -840,6 +930,11 @@ return {
   openSeat,
   submit,
   findAlternative,
+  // 候补排队（v0.2.0 工作线 B）
+  waitlistStatus,
+  waitlistJoining,
+  joinWaitlist: joinWaitlistAction,
+  refreshWaitlist: loadWaitlistStatus,
   availableEmpty: computed(
     () => availableIds.value !== null && occupancyKnown.value && freeCount.value === 0,
   ),

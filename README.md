@@ -2,7 +2,9 @@
 
 面向高校自习空间的座位预约、使用管理与数据分析平台。
 
-> **当前阶段：可演示闭环。** 本仓库包含需求分析阶段的文档与图模型，以及基于 FastAPI + Vue 3 的前后端实现；M1～M7 业务接口均不再返回 501。前端学生端 7 页、管理端 12 页与登录/注册/404 默认直连真实后端演示，也可切换为 MSW mock 独立演示；前端已接入 ESLint、Prettier、Vitest 与 Playwright 质量门禁。
+> **当前阶段：可演示闭环（v0.2.0 线 C 演进中）。** 本仓库包含需求分析阶段的文档与图模型，以及基于 FastAPI + Vue 3 的前后端实现；M1～M7 业务接口均不再返回 501。前端学生端 7 页、管理端 12 页与登录/注册/404 默认直连真实后端演示，也可切换为 MSW mock 独立演示；前端已接入 ESLint、Prettier、Vitest 与 Playwright 质量门禁。
+>
+> **v0.2.0 线 C 新增**：健康检查 `/health/live`、`/health/ready`，`X-Request-ID` + 结构化日志 + 通用 500 处理，独立调度进程（`GET_LOCK` 单实例 + 心跳），Docker Compose 一键部署与 Nginx 反向代理，GitHub Actions CI，MySQL 并发测试档，系统管理员「系统设置」（X1 规则参数中心）以及可扩展性扩展点（X2 领域事件总线 / X3 定时任务注册表）。详见 [`docs/运维部署手册.md`](docs/运维部署手册.md) 与 [`docs/可扩展性设计说明.md`](docs/可扩展性设计说明.md)。
 
 ## 一键启动（Windows，推荐）
 
@@ -38,6 +40,21 @@
 > 第一次运行需要联网安装前后端依赖。若数据库连接串不可用或 JWT 密钥仍是占位符，脚本会自动修复，并把原 `backend/.env` 备份为 `backend/.env.bak`。
 >
 > 没有安装 MySQL？先按 <https://dev.mysql.com/downloads/installer/> 安装并记住 root 密码，再运行 `start.bat`；也可以参照 [`docs/系统使用说明.md`](docs/系统使用说明.md) 手工配置。
+
+## Docker Compose 部署（校内试运行 / 生产）
+
+本地开发仍用上面的 `start.bat`。校内试运行/生产使用仓库根目录的 `docker-compose.yml`（MySQL 8.4 + `api` + 独立 `scheduler` + Nginx `web` 四容器）：
+
+```bash
+cp .env.production.example .env.production   # 填写 MYSQL_PASSWORD / MYSQL_ROOT_PASSWORD / JWT_SECRET_KEY
+docker compose --env-file .env.production up -d --build
+```
+
+- 访问 `http://<主机>:${WEB_PORT:-8080}`；就绪检查 `http://<主机>:8080/health/ready`（数据库 + Alembic 迁移版本 + 调度心跳），存活检查 `/health/live`，兼容旧探活 `/health`。
+- `api` 容器不启动调度器，调度由 `scheduler` 容器单独执行（MySQL `GET_LOCK` 保证单实例，启动即写心跳）；生产环境 `LOG_JSON=true`。
+- 生产库禁止运行演示种子；初始管理员用 `docker compose --env-file .env.production exec api python -m scripts.create_admin --student-no <账号> --name <姓名>` 创建。
+- 备份恢复、发布回滚、HTTPS 接入与上线检查单见 [`docs/运维部署手册.md`](docs/运维部署手册.md)；扩展点与「系统设置」见 [`docs/可扩展性设计说明.md`](docs/可扩展性设计说明.md)。
+- 质量门禁：`.github/workflows/ci.yml` 在 push/PR 时运行后端（Ruff + Alembic 单 head + pytest）、后端 MySQL 并发档（`pytest -m mysql`）与前端（lint / type-check / test / build）；`ruff check .` 目前为 0 告警。
 
 ## 仓库结构
 
@@ -105,8 +122,8 @@ npm run test:e2e        # Playwright 5 条主流程 + 管理页拆分冒烟
 npm run build           # vue-tsc + vite build
 ```
 
-- 单测覆盖日期/预约规则、脱敏、工作日、消息跳转与 `auth` / `message` store，共 65 个用例；核心 utils/store 行覆盖率 93%+。
-- E2E 使用 `frontend/.env.e2e` + MSW，不依赖 FastAPI / MySQL，覆盖登录、预约、取消、签到/签退、管理员临时关闭自习室；浏览器时间固定，保证签到窗口可复现。
+- 单测覆盖日期/预约规则、脱敏、工作日、消息跳转、F05 学习数据口径与 `auth` / `message` store，共 95 个用例；核心 utils/store 行覆盖率 93%+。
+- E2E 使用 `frontend/.env.e2e` + MSW，不依赖 FastAPI / MySQL，覆盖登录、预约、取消、签到/签退、管理员临时关闭自习室与 F05 学习数据（8 条通过）；另有 1 条可选真实接口 E2E 默认跳过，运行方式见 `docs/系统使用说明.md` §3.3.1。浏览器时间固定，保证签到窗口可复现。
 - 生产构建通过 `manualChunks` 拆分 ECharts / Element Plus / Vue，ECharts 在 `BaseChart.vue` 中按需注册，主入口 JS 与重型第三方库分离。
 - 运行时已接入全局错误边界、离线提示、轮询/防抖请求切页取消；审计日志与用户管理页面已按筛选、表格、详情/状态弹窗拆分。
 
@@ -117,12 +134,15 @@ npm run build           # vue-tsc + vite build
 | `docs/智慧自习室预约与管理系统-需求规格说明书.md` | 系统的业务目标、范围、功能、业务规则、权限、数据、状态及质量要求。**V0.4 新增第 4.7 节领域类图（CD-01）**，并在 §1.3 登记 `CD-nn`、统一图模型路径为 `models/`。 | V0.4 |
 | `docs/需求分析质量验证报告.md` | 需求分析质量验证报告（A 报告）：关键事实与规则确认、图模型提交、状态转换说明、场景走查、原型走查与验证、问题处理与复核、成员贡献与人工责任。**其中 A.5 场景走查、A.6 原型走查、A.8 成员贡献按实际状态标注为「未开展 / 待填写」，A.7 登记 13 项问题（V-01～V-13，均尚未人工复核）。** | V1.1 |
 | `docs/学生需求分析与AI智能体使用验证报告.md` | 课程作业的要求说明，A、B 两部分分别作为「需求分析质量验证报告」与「AI 智能体使用验证报告」的编写依据。 | — |
-| `docs/系统使用说明.md` | 本地启动、演示账号、前端质量门禁（ESLint/Prettier/Vitest/Playwright）、当前实现状态、数据库表与约束核对。 | V1.2 |
+| `docs/系统使用说明.md` | 本地启动、演示账号、前端质量门禁（ESLint/Prettier/Vitest/Playwright）、当前实现状态（含 F05 学习数据使用说明）、数据库表与约束核对。 | V1.3 |
 | `docs/软件介绍.md` | 面向评审与演示的软件介绍：系统定位、技术架构、数据与接口、测试现状、全部页面截图与界面说明。 | V1.0 |
 | `docs/演示脚本-10分钟.md` | 8～10 分钟课堂演示的分步操作、数据地图、讲稿要点、故障兜底与重置命令。 | — |
 | `docs/数据库表结构说明.md` | 实际数据库全部表、字段、类型、索引、外键与 CHECK 约束。 | V1.0 |
 | `docs/数据库协作说明.md` | 每人本地 MySQL + Alembic 迁移的协作流程、组员分工与常见错误。 | V1.0 |
-| `docs/软件演化报告.md` | 基线 `v0.1.0-baseline` 之后的模块演化记录：模块清单、记录格式、写作约束与各版本记录区（供团队开发过程中持续填写）。 | v0.1 |
+| [软件演化方案](docs/软件演化方案.md) | v0.2.0 四周计划、候补与退座成效分析、系统设置、违约申诉、需求变更与验收清单（待业务确认）。 | V3 |
+| [软件演化报告](docs/软件演化报告.md) | 基线、分模块演化记录（含线 C EVO-001～010 与 F05 学习数据 EVO-011，均已合入）、扩展性阶段评估与复测证据。 | v0.7 |
+| `docs/运维部署手册.md` | Docker Compose 部署、环境变量、健康检查与日志检索、调度器独立与单实例、备份恢复、发布回滚、HTTPS 接入与上线检查单。 | v1.0 |
+| [可扩展性设计说明](docs/可扩展性设计说明.md) | 规则参数、领域事件、任务注册表的接入手册与增量成本对照实验。 | v1.1 |
 | `docs/项目开发计划-三周冲刺版.md` | 三周排期、P0 基座冻结、任务分工与 VS 验收矩阵。 | V1.0 |
 | `docs/architecture/ARCHITECTURE_CONSTRAINTS.md` | 软件架构约束：分层边界、错误处理、数据库重试/事务/缓存与前端质量门禁。 | V1.0 |
 | `models/UCD-01-用例图.puml` | 用例图：参与者与用例的静态关系（说明书第 4.3 节）。 | V0.3 |

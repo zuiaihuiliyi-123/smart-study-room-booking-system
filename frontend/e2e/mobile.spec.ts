@@ -68,7 +68,7 @@ for (const date of ['今天', '明天'] as const) {
 }
 
 for (const width of [320, 375, 390, 430]) {
-  test('学生七页导航与宽度 ' + width, async ({ page }) => {
+  test('学生八页导航与宽度 ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 740 })
     await login(page)
     for (const path of [
@@ -76,6 +76,7 @@ for (const width of [320, 375, 390, 430]) {
       'booking',
       'reservations',
       'profile',
+      'learning',
       'messages',
       'complaints',
       'violations',
@@ -91,7 +92,11 @@ for (const width of [320, 375, 390, 430]) {
         await expect(page.locator('.types .el-radio-button').last()).toBeInViewport({ ratio: 0.99 })
       }
       if (path === 'violations') {
-        await expect(page.locator('.violation-list article').first()).toBeVisible()
+        await expect(page.locator('.violation-list .status-cell').first()).toBeVisible()
+        await page.getByRole('button', {name:'申请申诉'}).first().tap({timeout:5000})
+        await expect(page.getByRole('dialog', {name:/违约申诉/})).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(page.getByRole('dialog', {name:/违约申诉/})).toBeHidden()
       }
       if (path === 'reservations') {
         const rules = page.locator('.phone-rules')
@@ -119,6 +124,7 @@ test('管理菜单覆盖正文并在切换后关闭', async ({ page }) => {
     ['座位管理', 'seats'],
     ['预约管理', 'reservations'],
     ['违约管理', 'violations'],
+    ['违约申诉', 'appeals'],
     ['投诉处理', 'complaints'],
     ['评价管理', 'reviews'],
     ['用户管理', 'users'],

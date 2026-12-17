@@ -5,12 +5,12 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core import policy
 from app.core.exceptions import BusinessError
 from app.models.enums import MessageType, ReservationStatus, Role, ViolationType
 from app.models.reservation import Reservation
 from app.models.user import User
-from app.models.violation import ViolationRecord
+from app.models.violation import ViolationAppeal, ViolationRecord
 from app.schemas.common import PageResult
 from app.schemas.violation import ManualViolationCreate, ViolationRead
 from app.services import (
@@ -60,8 +60,25 @@ def _page(
             .limit(page_size)
         ).all()
     )
+    appeal_by_violation: dict[int, ViolationAppeal] = {}
+    if rows:
+        appeals = db.scalars(
+            select(ViolationAppeal).where(
+                ViolationAppeal.violation_id.in_([row.id for row in rows])
+            )
+        ).all()
+        appeal_by_violation = {appeal.violation_id: appeal for appeal in appeals}
+    items: list[ViolationRead] = []
+    for row in rows:
+        item = ViolationRead.model_validate(row)
+        appeal = appeal_by_violation.get(row.id)
+        if appeal is not None:
+            item = item.model_copy(
+                update={"appeal_id": appeal.id, "appeal_status": appeal.status}
+            )
+        items.append(item)
     return PageResult[ViolationRead](
-        items=[ViolationRead.model_validate(row) for row in rows],
+        items=items,
         total=total,
         page=page,
         page_size=page_size,
@@ -259,9 +276,10 @@ def apply_auto_violation(
     if reservation.status != ReservationStatus.PENDING.value:
         return existing
 
+    late_minutes = policy.get(db, "checkin_late_minutes")
     deadline = time_utils.start_at(
         reservation.reserve_date, reservation.start_time
-    ) + timedelta(minutes=settings.checkin_late_minutes)
+    ) + timedelta(minutes=late_minutes)
     if now < deadline:
         return None
 
@@ -273,7 +291,7 @@ def apply_auto_violation(
         reservation,
         violation_type=ViolationType.AUTO,
         reason=(
-            f"超过签到截止时间（开始后 {settings.checkin_late_minutes} 分钟）仍未签到，"
+            f"超过签到截止时间（开始后 {late_minutes} 分钟）仍未签到，"
             "系统自动判定违约"
         ),
         operator_id=None,

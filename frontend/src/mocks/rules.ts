@@ -32,6 +32,8 @@ export const RULES = {
   cancelBefore: 30,
   violationThreshold: 3,
   restrictionDays: 7,
+  /** FR-024：违约记录产生后允许申诉的天数（每条记录限 1 次） */
+  appealDays: 7,
 } as const
 
 const EFFECTIVE_STATUS: readonly Reservation['status'][] = ['待使用', '使用中']

@@ -89,6 +89,37 @@ export interface ReservationStatusCounts {
   total: number
 }
 
+/** 候补条目状态（v0.2.0 工作线 B · 候补排队 MVP）。 */
+export type WaitlistStatus = '排队中' | '优先中' | '已兑现' | '已过期' | '已取消'
+
+/** 候补条目：与后端 `WaitlistEntryRead` 字段一致。 */
+export interface WaitlistEntry {
+  id: number
+  room_id: number
+  room_name: string | null
+  reserve_date: string
+  start_time: string
+  end_time: string
+  status: WaitlistStatus
+  position: number | null
+  granted_seat_id: number | null
+  granted_seat_no: string | null
+  granted_at: string | null
+  expires_at: string | null
+  remaining_seconds: number | null
+  created_at: string
+}
+
+/** 选座页时段候补状态：与后端 `WaitlistSlotStatus` 一致。 */
+export interface WaitlistSlotStatus {
+  enabled: boolean
+  full: boolean
+  queue_length: number
+  my_entry: WaitlistEntry | null
+}
+
+export type ViolationAppealStatus = '待审核' | '已通过' | '已驳回'
+
 export interface Violation {
   id: number
   user_id: number
@@ -97,6 +128,30 @@ export interface Violation {
   reason: string
   operator_id: number | null
   created_at: string
+  /** FR-024：撤销信息；revoked_at 为空表示有效违约 */
+  revoked_at: string | null
+  revoked_by: number | null
+  revoke_reason: string | null
+  /** FR-024：该记录的唯一申诉（未申诉时为 null） */
+  appeal_id: number | null
+  appeal_status: ViolationAppealStatus | null
+}
+
+/** FR-024：违约申诉（含违约记录快照，便于列表直接展示）。 */
+export interface ViolationAppeal {
+  id: number
+  violation_id: number
+  user_id: number
+  reason: string
+  status: ViolationAppealStatus
+  handler_id: number | null
+  handle_note: string | null
+  handled_at: string | null
+  created_at: string
+  violation_type: string | null
+  violation_reason: string | null
+  violation_created_at: string | null
+  reservation_id: number | null
 }
 
 export interface Review {
@@ -261,4 +316,46 @@ export interface StationMessage {
   related_id: number | null
   is_read: boolean
   created_at: string
+}
+
+/** F05 个人学习数据中心：按预约使用日期（reserve_date）归组的一天统计。 */
+export interface LearningStatsDaily {
+  date: string
+  /** 主动签到至主动签退的记录时长合计（秒）；无可靠样本时为 null（不是 0） */
+  duration_seconds: number | null
+  duration_sample_count: number
+  completed_count: number
+  auto_completed_count: number
+  violated_count: number
+  is_study_day: boolean
+}
+
+export interface LearningStatsSummary {
+  duration_seconds: number | null
+  duration_sample_count: number
+  study_days: number
+  completed_count: number
+  auto_completed_count: number
+  violated_count: number
+  /** 已完成 ÷（已完成 + 已违约），0～1；分母为 0 时为 null */
+  fulfillment_rate: number | null
+}
+
+export interface LearningStatsTopRoom {
+  room_id: number | null
+  room_name: string
+  completed_count: number
+  /** 占区间内全部已完成预约的比例（0～1） */
+  share: number
+}
+
+/** GET /me/learning-stats 响应（仅 R-01 本人数据）。 */
+export interface LearningStats {
+  start_date: string
+  end_date: string
+  as_of: string
+  duration_basis: 'recorded' | 'scheduled'
+  summary: LearningStatsSummary
+  daily: LearningStatsDaily[]
+  top_rooms: LearningStatsTopRoom[]
 }

@@ -25,6 +25,7 @@ from app.models.reservation import Reservation
 from app.models.room import Area, Room
 from app.models.seat import Seat
 from app.models.user import User
+from app.utils import time_utils
 
 
 @pytest.fixture()
@@ -154,6 +155,9 @@ def make_reservation(db: Session) -> Callable[..., Reservation]:
             "end_time": time(16, 0),
             "status": ReservationStatus.PENDING.value,
             "idempotency_key": f"key-{counter['n']}",
+            # 显式取当前业务时间：模型默认值在导入时绑定了原始函数，不受 freeze_now 影响，
+            # 否则按 "今日" 统计的用例会随真实日期漂移（本地/CI 日期 ≠ FIXED_NOW 时失败）。
+            "created_at": time_utils.now(),
         }
         defaults.update(kwargs)
         reservation = Reservation(**defaults)  # type: ignore[arg-type]

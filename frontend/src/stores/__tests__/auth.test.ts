@@ -102,6 +102,50 @@ describe('auth store 修改密码', () => {
   })
 })
 
+describe('auth store 异常路径', () => {
+  it('登录接口失败时不写入任何凭据', async () => {
+    vi.mocked(authApi.login).mockRejectedValue(new Error('登录失败'))
+
+    const store = useAuthStore()
+    await expect(store.login({ student_no: 'student', password: 'wrong' }, true)).rejects.toThrow(
+      '登录失败',
+    )
+
+    expect(store.isLoggedIn).toBe(false)
+    expect(store.user).toBeNull()
+    expect(localStorage.getItem('ssr_token')).toBeNull()
+    expect(sessionStorage.getItem('ssr_token')).toBeNull()
+  })
+
+  it('登出接口失败时本地仍完成登出', async () => {
+    vi.mocked(authApi.login).mockResolvedValue({ access_token: 'token-x', token_type: 'bearer' })
+    vi.mocked(authApi.getMe).mockResolvedValue(user)
+    vi.mocked(authApi.logout).mockRejectedValueOnce(new Error('网络错误'))
+
+    const store = useAuthStore()
+    await store.login({ student_no: 'student', password: 'student123' }, true)
+
+    await expect(store.logout()).resolves.toBeUndefined()
+    expect(authApi.logout).toHaveBeenCalledWith('token-x')
+    expect(store.isLoggedIn).toBe(false)
+    expect(localStorage.getItem('ssr_token')).toBeNull()
+    expect(localStorage.getItem('ssr_user')).toBeNull()
+  })
+
+  it('修改密码失败时保留原令牌，不把当前用户踢下线', async () => {
+    localStorage.setItem('ssr_token', 'keep-token')
+    vi.mocked(authApi.changePassword).mockRejectedValue(new Error('旧密码错误'))
+
+    const store = useAuthStore()
+    await expect(
+      store.changePassword({ old_password: 'bad', new_password: 'newpass123' }),
+    ).rejects.toThrow('旧密码错误')
+
+    expect(store.token).toBe('keep-token')
+    expect(localStorage.getItem('ssr_token')).toBe('keep-token')
+  })
+})
+
 describe('auth store 角色判断', () => {
   it('管理员与系统管理员分别由 role 判定', () => {
     localStorage.setItem('ssr_token', 'token')

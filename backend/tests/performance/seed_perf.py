@@ -15,7 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 from pathlib import Path
 
 from sqlalchemy import insert, select

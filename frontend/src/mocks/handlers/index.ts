@@ -7,6 +7,7 @@ import { authHandlers } from './auth'
 import { blacklistHandlers } from './blacklist'
 import { complaintHandlers } from './complaints'
 import { dashboardHandlers } from './dashboard'
+import { learningHandlers } from './learning'
 import { messageHandlers } from './messages'
 import { reservationHandlers } from './reservations'
 import { reviewHandlers } from './reviews'
@@ -14,6 +15,7 @@ import { roomHandlers } from './rooms'
 import { seatHandlers } from './seats'
 import { userHandlers } from './users'
 import { violationHandlers } from './violations'
+import { waitlistHandlers } from './waitlist'
 
 export const handlers = [
   ...authHandlers,
@@ -29,4 +31,6 @@ export const handlers = [
   ...auditHandlers,
   ...dashboardHandlers,
   ...messageHandlers,
+  ...waitlistHandlers,
+  ...learningHandlers,
 ]
