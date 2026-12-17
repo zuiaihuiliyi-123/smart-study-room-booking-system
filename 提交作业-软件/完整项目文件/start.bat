@@ -39,13 +39,31 @@ if not exist "%FRONTEND%\package.json" goto :not_project
 
 rem ---------- 1. Python 3.11+ ----------
 set "PYTHON_CMD="
+rem Prefer the project virtual environment when it already exists: it pins a
+rem correct interpreter even when base Python is not on PATH.
+if exist "%VENV_PY%" (
+    "%VENV_PY%" -c "import sys; sys.exit(0 if sys.version_info >= (3,11) else 1)" >nul 2>nul
+    if not errorlevel 1 set "PYTHON_CMD="%VENV_PY%""
+)
+if defined PYTHON_CMD goto :python_found
 py -3 -c "import sys; sys.exit(0 if sys.version_info >= (3,11) else 1)" >nul 2>nul
 if not errorlevel 1 set "PYTHON_CMD=py -3"
-if not defined PYTHON_CMD (
-    python -c "import sys; sys.exit(0 if sys.version_info >= (3,11) else 1)" >nul 2>nul
-    if not errorlevel 1 set "PYTHON_CMD=python"
+if defined PYTHON_CMD goto :python_found
+python -c "import sys; sys.exit(0 if sys.version_info >= (3,11) else 1)" >nul 2>nul
+if not errorlevel 1 set "PYTHON_CMD=python"
+if defined PYTHON_CMD goto :python_found
+python3 -c "import sys; sys.exit(0 if sys.version_info >= (3,11) else 1)" >nul 2>nul
+if not errorlevel 1 set "PYTHON_CMD=python3"
+if defined PYTHON_CMD goto :python_found
+rem Microsoft Store Python installs under a versioned package directory.
+for /d %%d in ("%LOCALAPPDATA%\Microsoft\WindowsApps\PythonSoftwareFoundation.Python.3.*") do (
+    if exist "%%~d\python.exe" (
+        "%%~d\python.exe" -c "import sys; sys.exit(0 if sys.version_info >= (3,11) else 1)" >nul 2>nul
+        if not errorlevel 1 set "PYTHON_CMD="%%~d\python.exe""
+    )
 )
 if not defined PYTHON_CMD goto :no_python
+:python_found
 echo [ok] Python 3.11+ found (%PYTHON_CMD%).
 
 rem ---------- 2. Node.js 18+ ----------
