@@ -2,7 +2,9 @@
 
 面向高校自习空间的座位预约、使用管理与数据分析平台。
 
-> **当前阶段：可演示闭环。** 本仓库包含需求分析阶段的文档与图模型，以及基于 FastAPI + Vue 3 的前后端实现；M1～M7 业务接口均不再返回 501。前端学生端 7 页、管理端 12 页与登录/注册/404 默认直连真实后端演示，也可切换为 MSW mock 独立演示；前端已接入 ESLint、Prettier、Vitest 与 Playwright 质量门禁。
+> **当前阶段：可演示闭环（v0.2.0 线 C 演进中）。** 本仓库包含需求分析阶段的文档与图模型，以及基于 FastAPI + Vue 3 的前后端实现；M1～M7 业务接口均不再返回 501。前端学生端 7 页、管理端 12 页与登录/注册/404 默认直连真实后端演示，也可切换为 MSW mock 独立演示；前端已接入 ESLint、Prettier、Vitest 与 Playwright 质量门禁。
+>
+> **v0.2.0 线 C 新增**：健康检查 `/health/live`、`/health/ready`，`X-Request-ID` + 结构化日志 + 通用 500 处理，独立调度进程（`GET_LOCK` 单实例 + 心跳），Docker Compose 一键部署与 Nginx 反向代理，GitHub Actions CI，MySQL 并发测试档，系统管理员「系统设置」（X1 规则参数中心）以及可扩展性扩展点（X2 领域事件总线 / X3 定时任务注册表）。详见 [`docs/运维部署手册.md`](docs/运维部署手册.md) 与 [`docs/可扩展性设计说明.md`](docs/可扩展性设计说明.md)。
 
 ## 一键启动（Windows，推荐）
 
@@ -38,6 +40,21 @@
 > 第一次运行需要联网安装前后端依赖。若数据库连接串不可用或 JWT 密钥仍是占位符，脚本会自动修复，并把原 `backend/.env` 备份为 `backend/.env.bak`。
 >
 > 没有安装 MySQL？先按 <https://dev.mysql.com/downloads/installer/> 安装并记住 root 密码，再运行 `start.bat`；也可以参照 [`docs/系统使用说明.md`](docs/系统使用说明.md) 手工配置。
+
+## Docker Compose 部署（校内试运行 / 生产）
+
+本地开发仍用上面的 `start.bat`。校内试运行/生产使用仓库根目录的 `docker-compose.yml`（MySQL 8.4 + `api` + 独立 `scheduler` + Nginx `web` 四容器）：
+
+```bash
+cp .env.production.example .env.production   # 填写 MYSQL_PASSWORD / MYSQL_ROOT_PASSWORD / JWT_SECRET_KEY
+docker compose --env-file .env.production up -d --build
+```
+
+- 访问 `http://<主机>:${WEB_PORT:-8080}`；就绪检查 `http://<主机>:8080/health/ready`（数据库 + Alembic 迁移版本 + 调度心跳），存活检查 `/health/live`，兼容旧探活 `/health`。
+- `api` 容器不启动调度器，调度由 `scheduler` 容器单独执行（MySQL `GET_LOCK` 保证单实例，启动即写心跳）；生产环境 `LOG_JSON=true`。
+- 生产库禁止运行演示种子；初始管理员用 `docker compose --env-file .env.production exec api python -m scripts.create_admin --student-no <账号> --name <姓名>` 创建。
+- 备份恢复、发布回滚、HTTPS 接入与上线检查单见 [`docs/运维部署手册.md`](docs/运维部署手册.md)；扩展点与「系统设置」见 [`docs/可扩展性设计说明.md`](docs/可扩展性设计说明.md)。
+- 质量门禁：`.github/workflows/ci.yml` 在 push/PR 时运行后端（Ruff + Alembic 单 head + pytest）、后端 MySQL 并发档（`pytest -m mysql`）与前端（lint / type-check / test / build）；`ruff check .` 目前为 0 告警。
 
 ## 仓库结构
 
@@ -122,7 +139,10 @@ npm run build           # vue-tsc + vite build
 | `docs/演示脚本-10分钟.md` | 8～10 分钟课堂演示的分步操作、数据地图、讲稿要点、故障兜底与重置命令。 | — |
 | `docs/数据库表结构说明.md` | 实际数据库全部表、字段、类型、索引、外键与 CHECK 约束。 | V1.0 |
 | `docs/数据库协作说明.md` | 每人本地 MySQL + Alembic 迁移的协作流程、组员分工与常见错误。 | V1.0 |
-| `docs/软件演化报告.md` | 基线 `v0.1.0-baseline` 之后的模块演化记录：模块清单、记录格式、写作约束与各版本记录区（供团队开发过程中持续填写）。 | v0.1 |
+| [软件演化方案](docs/软件演化方案.md) | v0.2.0 四周计划、候补与退座成效分析、系统设置、违约申诉、需求变更与验收清单（待业务确认）。 | V3 |
+| [软件演化报告](docs/软件演化报告.md) | 基线、分模块演化记录、扩展性阶段评估与复测证据。 | v0.3 |
+| `docs/运维部署手册.md` | Docker Compose 部署、环境变量、健康检查与日志检索、调度器独立与单实例、备份恢复、发布回滚、HTTPS 接入与上线检查单。 | v1.0 |
+| [可扩展性设计说明](docs/可扩展性设计说明.md) | 规则参数、领域事件、任务注册表的接入手册与增量成本对照实验。 | v1.1 |
 | `docs/项目开发计划-三周冲刺版.md` | 三周排期、P0 基座冻结、任务分工与 VS 验收矩阵。 | V1.0 |
 | `docs/architecture/ARCHITECTURE_CONSTRAINTS.md` | 软件架构约束：分层边界、错误处理、数据库重试/事务/缓存与前端质量门禁。 | V1.0 |
 | `models/UCD-01-用例图.puml` | 用例图：参与者与用例的静态关系（说明书第 4.3 节）。 | V0.3 |

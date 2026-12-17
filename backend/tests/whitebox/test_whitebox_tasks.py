@@ -31,6 +31,8 @@ from app.tasks import (
     complaint_auto_close,
     login_attempt_cleanup,
     runtime,
+)
+from app.tasks import (
     scheduler as scheduler_module,
 )
 

@@ -1,0 +1,17 @@
+# 构建上下文仅需运行时代码与依赖清单
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage*
+htmlcov/
+pytest-of-*/
+tests/
+.perf/
+.env
+.env.*
+*.log
+*.sqlite3
+*.db
+.idea/

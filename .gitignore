@@ -51,6 +51,7 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+!.env.production.example
 !frontend/.env.development
 !frontend/.env.e2e
 
@@ -63,8 +64,10 @@ frontend/dist/
 *.sqlite3
 *.db
 *.log
+backups/
 
 # ---- 前端测试与构建产物 ----
+frontend/.tmp/
 frontend/coverage/
 backend/.perf/
 frontend/playwright-report/

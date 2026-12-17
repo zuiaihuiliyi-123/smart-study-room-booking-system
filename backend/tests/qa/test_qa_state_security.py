@@ -8,22 +8,20 @@ import pytest
 
 from app.core.config import settings
 from app.core.security import hash_password
+from app.models.blacklist import BlacklistEntry
+from app.models.complaint import Complaint
 from app.models.enums import (
     AccountStatus,
     BlacklistMode,
     ComplaintStatus,
     ReservationStatus,
     Role,
-    SeatStatus,
     ViolationType,
 )
-from app.models.blacklist import BlacklistEntry
-from app.models.complaint import Complaint
 from app.models.reservation_slot import ReservationSlot
 from app.models.violation import ViolationRecord
 from app.services import (
     blacklist_service,
-    complaint_service,
     notification_service,
     violation_service,
 )
@@ -318,7 +316,7 @@ def test_auto_restriction_expiry_resets_violation_count(
     """本轮裁决：自动限制到期解除后，累计违约次数清零。"""
     user = _student(make_user, violation_count=3, account_status=AccountStatus.RESTRICTED.value)
     seat = make_seat(make_room().id)
-    reservation = make_reservation(
+    make_reservation(
         user.id,
         seat.id,
         reserve_date=D1,
@@ -369,7 +367,7 @@ def test_student_cross_user_and_vertical_permissions(
     api_client, db, make_user, make_room, make_seat, make_reservation
 ):
     owner = _student(make_user, "S0001")
-    other = _student(make_user, "S0002")
+    _student(make_user, "S0002")  # 另一学生账号，供越权断言使用
     seat = make_seat(make_room().id)
     reservation = make_reservation(owner.id, seat.id, reserve_date=D1)
     headers_other = _headers(api_client, "S0002")
@@ -467,8 +465,10 @@ def test_logout_must_invalidate_token(api_client, make_user):
     assert after.status_code == 401, after.text
 
 
-def test_login_rate_limit(api_client, make_user):
+def test_login_rate_limit(api_client, make_user, monkeypatch):
     """本轮裁决：登录接口按 IP 限流，超限 429。"""
+    # 冻结时间：固定窗口按整分钟对齐，若 11 次请求恰好跨分钟边界会重置计数导致偶发失败
+    monkeypatch.setattr(time_utils, "now", lambda: FIXED_NOW)
     _student(make_user)
     statuses = []
     for _ in range(11):

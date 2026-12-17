@@ -1,6 +1,6 @@
 """白盒测试：预约创建幂等、取消/强制取消的状态与并发分支。"""
 
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time
 
 import pytest
 from sqlalchemy import select

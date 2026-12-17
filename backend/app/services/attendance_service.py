@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core import policy
 from app.core.exceptions import BusinessError
 from app.core.transactions import transaction
 from app.models.enums import ReservationStatus
@@ -60,8 +60,8 @@ def check_in(db: Session, user_id: int, reservation_id: int) -> Reservation:
     window_start, window_end = time_utils.checkin_window(
         reservation.reserve_date,
         reservation.start_time,
-        settings.checkin_early_minutes,
-        settings.checkin_late_minutes,
+        policy.get(db, "checkin_early_minutes"),
+        policy.get(db, "checkin_late_minutes"),
     )
     if now < window_start:
         raise BusinessError(

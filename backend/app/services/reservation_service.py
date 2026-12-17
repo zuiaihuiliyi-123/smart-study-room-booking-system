@@ -8,8 +8,8 @@
 """
 
 from app.services.reservation_command_service import (
-    _ensure_same_payload,
-    _find_by_idempotency_key,
+    _ensure_same_payload,  # noqa: F401 - 兼容门面：保留拆分前的私有函数名重导出
+    _find_by_idempotency_key,  # noqa: F401 - 同上
     cancel_my_reservation,
     create_reservation,
     force_cancel,

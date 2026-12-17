@@ -1,6 +1,6 @@
 """本轮阻塞级修复回归：BR-018 权限拆分、联系方式脱敏、FR-051 口径、JWT 校验。"""
 
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time
 
 import pytest
 from sqlalchemy import func, select
@@ -15,7 +15,6 @@ from app.services import (
     attendance_service,
     dashboard_service,
     notification_service,
-    user_service,
     violation_service,
 )
 from app.utils import masking, time_utils
@@ -55,7 +54,7 @@ def test_list_users_masks_contact_for_admin(
         contact="13800001234",
         password_hash=hash_password("student123"),
     )
-    admin = make_user(
+    make_user(
         student_no="A7001",
         name="管理员",
         role=Role.ADMIN.value,
@@ -304,14 +303,13 @@ def test_login_failed_audited_for_wrong_password(
 
 
 def test_disable_and_restore_account(api_client, db, make_user) -> None:
-    from app.models.enums import AccountStatus
 
     student = make_user(
         student_no="S7202",
         name="学生",
         password_hash=hash_password("student123"),
     )
-    admin = make_user(
+    make_user(
         student_no="A7202",
         name="管理员",
         role=Role.ADMIN.value,

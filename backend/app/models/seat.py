@@ -12,8 +12,8 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
-from app.utils import time_utils
 from app.models.enums import SeatStatus
+from app.utils import time_utils
 
 
 class Seat(Base):

@@ -7,6 +7,7 @@ import {
   Document,
   Grid,
   OfficeBuilding,
+  Setting,
   Star,
   Tickets,
   User,
@@ -71,6 +72,15 @@ export const adminMenus: MenuItem[] = [
   { path: '/admin/users', title: '用户管理', icon: User, group: '用户与风控' },
   { path: '/admin/blacklist', title: '黑名单管理', icon: CircleClose, group: '用户与风控' },
   { path: '/admin/audit', title: '审计日志', icon: Document, group: '用户与风控' },
+  { path: '/admin/profile', title: '个人资料', icon: UserFilled, group: '账户' },
+]
+
+/**
+ * 系统管理员（R-04）菜单：仅「系统设置」（全局规则参数配置）与个人资料。
+ * 业务管理菜单只属于自习室管理员（R-02），系统管理员不展示。
+ */
+export const systemAdminMenus: MenuItem[] = [
+  { path: '/admin/system-config', title: '系统设置', icon: Setting, group: '系统管理' },
   { path: '/admin/profile', title: '个人资料', icon: UserFilled, group: '账户' },
 ]
 

@@ -99,6 +99,11 @@ def test_seed_after_closing_keeps_checkin_demo_without_user_conflict(
     monkeypatch.setattr(notification_service, "notify_safe", lambda **kwargs: None)
 
     now = datetime(2026, 11, 26, 21, 30)
+    # add_entry 等下游服务读取全局 time_utils.now()；测试注入过去的 now 时需一并冻结，
+    # 否则用例结果取决于运行当天的真实日期。
+    from app.utils import time_utils
+
+    monkeypatch.setattr(time_utils, "now", lambda: now)
     stats = seed.seed_demo_data(db, now=now)
     assert stats["check_in_ready"] == 0
 

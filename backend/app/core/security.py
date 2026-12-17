@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 from pwdlib import PasswordHash
@@ -18,7 +18,7 @@ def verify_password(password: str, hashed: str) -> bool:
 
 def create_access_token(subject: str, role: str, token_version: int = 0) -> str:
     """签发 JWT；``ver`` 与用户当前 token_version 绑定，用于改密后使旧令牌失效。"""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     payload = {
         "sub": subject,
         "role": role,

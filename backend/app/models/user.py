@@ -4,8 +4,8 @@ from sqlalchemy import CheckConstraint, DateTime, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
-from app.utils import time_utils
 from app.models.enums import AccountStatus, Role
+from app.utils import time_utils
 
 
 class User(Base):
